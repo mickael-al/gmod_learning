@@ -1,4 +1,5 @@
 #include "../main.h"
+#include "mvm_wave_status.h"
 
 struct menu_item_t
 {
@@ -26,6 +27,64 @@ struct menu_item_t
 	};
 
 }; menu_item_t items[120];
+
+namespace
+{
+	bool read_mvm_wave_status(mvm::wave_status& status)
+	{
+		HMODULE server = nullptr;
+		if (!GetModuleHandleExW(0, L"server.dll", &server))
+		{
+			return false;
+		}
+
+		const auto read_status = reinterpret_cast<mvm::read_status_fn>(GetProcAddress(server, mvm::read_status_export));
+		const bool available = read_status && read_status(&status, static_cast<unsigned int>(sizeof(status)));
+		FreeLibrary(server);
+		return available;
+	}
+
+	void draw_mvm_wave_status(int x, int y, int line_height)
+	{
+		const color heading(147, 112, 219);
+		const color text(255, 255, 255);
+		d::draw_string(x, y, heading, f::arial, "Mann vs. Machine");
+
+		mvm::wave_status status{};
+		if (!read_mvm_wave_status(status))
+		{
+			d::draw_string(x, y + line_height, text, f::arial, "En attente d'une partie MvM locale (SDK)");
+			return;
+		}
+
+		y += line_height;
+		if (status.max_wave > 0)
+		{
+			d::draw_string(x, y, text, f::arial, "Vague %i / %i", status.wave, status.max_wave);
+		}
+		else
+		{
+			d::draw_string(x, y, text, f::arial, "Vague %i", status.wave);
+		}
+
+		y += line_height;
+		d::draw_string(x, y, text, f::arial, "Robots vivants : %i    Tanks vivants : %i", status.live_robots, status.live_tanks);
+		y += line_height;
+		d::draw_string(x, y, heading, f::arial, "Encore a apparaitre");
+
+		if (status.group_count == 0)
+		{
+			d::draw_string(x, y + line_height, text, f::arial, "Aucun ennemi principal");
+		}
+
+		for (int group = 0; group < status.group_count && group < mvm::max_groups; ++group)
+		{
+			y += line_height;
+			const mvm::wave_group& entry = status.groups[group];
+			d::draw_string(x, y, text, f::arial, "%i x %s", entry.pending, entry.icon);
+		}
+	}
+}
 
 namespace menu
 {
@@ -113,6 +172,10 @@ namespace menu
 			}
 
 		}
+
+		const int line_height = vars::menu::font_size;
+		const int mvm_y = vars::menu::menu_y + 6 + line_height * (vars::menu::total_items + 1);
+		draw_mvm_wave_status(vars::menu::menu_x, mvm_y, line_height);
 
 	}
 
