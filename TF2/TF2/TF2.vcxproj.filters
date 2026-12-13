@@ -79,9 +79,6 @@
     <ClInclude Include="menu\menu.h">
       <Filter>src\menu</Filter>
     </ClInclude>
-    <ClInclude Include="menu\mvm_wave_status.h">
-      <Filter>src\menu</Filter>
-    </ClInclude>
     <ClInclude Include="menu\vars\vars.h">
       <Filter>src\menu\vars</Filter>
     </ClInclude>

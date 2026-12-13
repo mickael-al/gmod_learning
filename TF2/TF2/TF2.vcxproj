@@ -41,7 +41,6 @@
     <ClInclude Include="helpers\vmt.h" />
     <ClInclude Include="main.h" />
     <ClInclude Include="menu\menu.h" />
-    <ClInclude Include="menu\mvm_wave_status.h" />
     <ClInclude Include="menu\vars\vars.h" />
     <ClInclude Include="sdk\client\c_baseentity.h" />
     <ClInclude Include="sdk\client\ibaseclientdll.h" />
