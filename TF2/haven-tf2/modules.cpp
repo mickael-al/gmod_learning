@@ -6,27 +6,33 @@ void c_modules::init() {
   printf_s("[>] waiting for serverbrowser.dll\n");
 
   // wait for serverbrowser.dll.
-  while (!GetModuleHandleA("serverbrowser.dll"))
+  while (!GetModuleHandleA("serverbrowser.dll")) {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
-
+  }
+  printf_s("[>] load other dll\n");
   this->add("client.dll");
   this->add("server.dll");
   this->add("engine.dll");
   this->add("tier0.dll", false);
   this->add("vguimatsurface.dll");
   this->add("vstdlib.dll");
-  this->add("vgui2.dll");
-  this->add("steamclient64.dll");
+  this->add("vgui2.dll");  
+  this->add("steamclient64.dll",false);
+  printf_s("[>] finish load dll\n");  
 }
 
-module_t c_modules::get(const char* name) {
+module_t c_modules::get(const char* name) 
+{
   const auto hashed_name = c_utils::fnv_hash(name);
 
-  for (auto& module : this->modules_) {
+  for (auto& module : this->modules_) 
+  {
     // todo: add wildcard searching which would return an array of modules.
     // couldn't see using it, just would be nice to have.
-    if (module.m_hash != hashed_name)
+    if (module.m_hash != hashed_name) 
+    {
       continue;
+    }
 
     // found.
     return module;
@@ -40,20 +46,22 @@ module_t c_modules::get(const char* name) {
 
 void c_modules::add(const char* name, bool populate_ifaces) {
   auto module_addr = GetModuleHandleA(name);
-  while (!module_addr) {
+  while (!module_addr) 
+  {
     module_addr = GetModuleHandleA(name);
   }
 
-  if (!module_addr) {
+  if (!module_addr) 
+  {
     c_utils::debug_t::set_console_color(console_color_red);
     printf_s("[!] failed to add module %s\n", name);
     return;
   }
 
-#ifdef _DEBUG
-  // c_utils::debug_t::set_console_color(console_color_beige);
-  // printf_s( "[>] %s added\n", name );
-#endif
+//#ifdef _DEBUG
+  c_utils::debug_t::set_console_color(console_color_beige);
+  printf_s( "[>] %s added\n", name );
+//#endif
 
   module_t mod = {name, module_addr, c_utils::fnv_hash(name)};
 
