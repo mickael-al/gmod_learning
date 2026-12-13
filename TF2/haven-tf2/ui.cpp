@@ -46,10 +46,13 @@ enum mvm_enemy_group
   mvm_group_count
 };
 
+constexpr auto arrival_highlight = std::chrono::seconds(10);
+
 struct spawn_signal
 {
   std::string icon;
   std::chrono::steady_clock::time_point highlight_until;
+  bool giant;
 };
 
 struct mvm_panel_state
@@ -57,7 +60,7 @@ struct mvm_panel_state
   mvm_hud::wave_snapshot wave;
   mvm_hud::mission_schedule schedule;
   std::vector<spawn_signal> seen;
-  std::array<std::vector<std::size_t>, mvm_group_count> groups;
+  std::array<std::vector<mvm_hud::enemy_row>, mvm_group_count> groups;
 
   void update(std::chrono::steady_clock::time_point now)
   {
@@ -80,9 +83,15 @@ struct mvm_panel_state
         continue;
       }
 
+      const auto enemy = std::ranges::find(next.enemies, icon, &mvm_hud::enemy_row::icon);
+      if (enemy == next.enemies.end() || icon == "tank")
+      {
+        continue;
+      }
+
       // Un type deja signale au premier releve sert de reference.
-      const auto until = same_wave ? now + std::chrono::seconds(4) : now;
-      seen.push_back({icon, until});
+      const auto until = same_wave ? now + arrival_highlight : now;
+      seen.push_back({icon, until, enemy->giant});
     }
 
     for (auto& group : groups)
@@ -90,9 +99,8 @@ struct mvm_panel_state
       group.clear();
     }
 
-    for (std::size_t index = 0; index < next.enemies.size(); ++index)
+    for (const auto& enemy : next.enemies)
     {
-      const auto& enemy = next.enemies[index];
       auto group = other_group;
       if (next.has_activity && enemy.icon != "tank")
       {
@@ -106,7 +114,16 @@ struct mvm_panel_state
           group = now < signal->highlight_until ? arrived_group : appeared_group;
         }
       }
-      groups[group].push_back(index);
+      groups[group].push_back(enemy);
+    }
+
+    for (const auto& signal : seen)
+    {
+      if (now < signal.highlight_until &&
+          std::ranges::find(next.enemies, signal.icon, &mvm_hud::enemy_row::icon) == next.enemies.end())
+      {
+        groups[arrived_group].push_back({signal.icon, 0, signal.giant});
+      }
     }
 
     wave = std::move(next);
@@ -129,7 +146,12 @@ int grid_rows(std::size_t item_count, int columns)
 void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& panel, int alpha)
 {
   const auto& wave = panel.wave;
-  const int columns = (wave.enemies.size() > 8 || wave.support.size() > 8) ? 2 : 1;
+  std::size_t displayed_enemies = 0;
+  for (const auto& group : panel.groups)
+  {
+    displayed_enemies += group.size();
+  }
+  const int columns = (displayed_enemies > 8 || wave.support.size() > 8) ? 2 : 1;
   const std::array<const char*, mvm_group_count> group_names = {
     "Arrivee signalee", "Types encore attendus", "Types deja apparus",
     wave.has_activity ? "Autres ennemis" : nullptr
@@ -226,7 +248,7 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   }
 
   const float enemy_y = plan_y + plan_height;
-  if (!wave.has_composition || wave.enemies.empty())
+  if (!wave.has_composition || displayed_enemies == 0)
   {
     draw.text(draw.fonts.main, {x, enemy_y},
               wave.has_composition ? "Aucun ennemi restant" : "Detail indisponible",
@@ -254,10 +276,19 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
 
     for (std::size_t index = 0; index < rows.size(); ++index)
     {
-      const auto& enemy = wave.enemies[rows[index]];
+      const auto& enemy = rows[index];
+      const char* giant_prefix = enemy.giant ? "Geant " : "";
       char label[80]{};
-      std::snprintf(label, sizeof(label), "%d x %s%.*s", enemy.remaining,
-                    enemy.giant ? "Geant " : "", enemy.giant ? name_limit - 6 : name_limit, enemy.icon.c_str());
+      if (enemy.remaining > 0)
+      {
+        std::snprintf(label, sizeof(label), "%d x %s%.*s", enemy.remaining, giant_prefix,
+                      enemy.giant ? name_limit - 6 : name_limit, enemy.icon.c_str());
+      }
+      else
+      {
+        std::snprintf(label, sizeof(label), "%s%.*s - 0 restant", giant_prefix,
+                      enemy.giant ? name_limit - 6 : name_limit, enemy.icon.c_str());
+      }
       std::ranges::replace(label, '_', ' ');
 
       draw.text(draw.fonts.main,
