@@ -3,12 +3,41 @@
 
 #include "mvm_subwave_progress.h"
 
+#include <array>
 #include <string_view>
 
 namespace mvm_hud
 {
   struct wiki_group;
   struct wiki_wave;
+
+  struct mission_unit_summary
+  {
+    std::string name;
+    std::string difficulty;
+    std::vector<std::string_view> notes;
+
+    bool operator==(const mission_unit_summary&) const = default;
+  };
+
+  struct mission_lot_summary
+  {
+    std::vector<mission_unit_summary> units;
+    std::string_view batch, max_active, total, start_delay, interval, credits;
+    std::vector<std::string_view> notes;
+
+    bool operator==(const mission_lot_summary&) const = default;
+  };
+
+  struct mission_group_summary
+  {
+    std::string label;
+    std::vector<std::string> robots;
+    std::vector<mission_lot_summary> lots;
+    std::vector<std::string_view> notes;
+
+    bool operator==(const mission_group_summary&) const = default;
+  };
 
   class mission_schedule
   {
@@ -30,7 +59,7 @@ namespace mvm_hud
     std::string_view next_group;
     int next_wave = 0;
     bool opening_estimate = false;
-    std::vector<std::string> next_robots;
+    std::array<mission_group_summary, 2> group_rows;
     std::vector<std::string> details;
 
     void update(const wave_snapshot& wave, bool same_wave);

@@ -212,126 +212,167 @@ namespace
     return result;
   }
 
-  std::string unit_label(const wiki_unit& unit)
+  std::string robot_name(const wiki_unit& unit)
   {
     std::string label(unit.name);
-    if (label.empty() && unit.icons.size() > 0)
+    if (label.empty() && !unit.icons.empty())
     {
-      label = unit.icons.begin()->label;
+      label = unit.icons.front().label;
     }
-    if (unit.icons.size() > 0 &&
+    if (!unit.icons.empty() &&
         std::ranges::all_of(unit.icons, [](const wiki_icon& icon) { return icon.giant; }) &&
         !label.starts_with("Giant ") && !label.starts_with("Geant "))
     {
       label = "Geant " + label;
     }
-    if (!unit.skill.empty() && unit.skill != "-")
-    {
-      label += unit.icons.size() > 0 && unit.icons.begin()->key == "tank" ? " - PV " : " - ";
-      label += unit.skill;
-    }
     return label;
   }
 
-  void append_overview(std::vector<std::string>& out, const wiki_group& group)
+  mission_unit_summary describe_unit(const wiki_unit& unit, std::string_view name)
   {
+    mission_unit_summary summary;
+    summary.name = name;
+    if (unit.icons.size() == 1 && unit.icons.front().crit)
+    {
+      summary.name += " (crit.)";
+    }
+    if (unit.icons.size() > 1)
+    {
+      const auto key = unit.icons.front().key;
+      if (std::ranges::all_of(unit.icons, [key](const wiki_icon& icon) { return icon.key == key; }))
+      {
+        summary.name += " x" + std::to_string(unit.icons.size()) + "/escouade";
+        if (std::ranges::all_of(unit.icons, [](const wiki_icon& icon) { return icon.crit; }))
+        {
+          summary.name += " (crit.)";
+        }
+      }
+      else
+      {
+        summary.name += " [";
+        for (auto icon = unit.icons.begin(); icon != unit.icons.end(); ++icon)
+        {
+          if (icon != unit.icons.begin())
+          {
+            summary.name += " / ";
+          }
+          summary.name += icon->label;
+          if (icon->giant)
+          {
+            summary.name += " (geant)";
+          }
+          if (icon->crit)
+          {
+            summary.name += " (crit.)";
+          }
+        }
+        summary.name += ']';
+      }
+    }
+
+    if (!unit.skill.empty() && unit.skill != "-")
+    {
+      const bool tank = !unit.icons.empty() && unit.icons.front().key == "tank";
+      summary.difficulty = (tank ? "PV " : "") + std::string(unit.skill);
+    }
+    summary.notes.assign(unit.notes.begin(), unit.notes.end());
+    return summary;
+  }
+
+  mission_group_summary describe_group(const wiki_group& group, std::string label)
+  {
+    struct robot_total
+    {
+      std::string name;
+      int count;
+    };
+
+    mission_group_summary result;
+    result.label = std::move(label);
+    result.notes.assign(group.notes.begin(), group.notes.end());
+    std::vector<robot_total> totals;
+
     for (const auto& pack : group.packs)
     {
+      mission_lot_summary lot;
+      lot.batch = pack.batch;
+      lot.max_active = pack.max_active;
+      lot.total = pack.total;
+      lot.start_delay = pack.start_delay;
+      lot.interval = pack.interval;
+      lot.credits = pack.credits;
+      lot.notes.assign(pack.notes.begin(), pack.notes.end());
+
       const int per_icon = robots_per_icon(pack);
       for (const auto& unit : pack.units)
       {
-        auto label = unit_label(unit);
-        if (per_icon > 0)
+        auto name = robot_name(unit);
+        lot.units.push_back(describe_unit(unit, name));
+
+        const int count = per_icon < 0 ? -1 : per_icon * static_cast<int>(unit.icons.size());
+        const auto existing = std::ranges::find(totals, name, &robot_total::name);
+        if (existing == totals.end())
         {
-          label = std::to_string(per_icon * unit.icons.size()) + " x " + label;
+          totals.push_back({std::move(name), count});
         }
-        out.push_back(std::move(label));
+        else
+        {
+          existing->count = existing->count < 0 || count < 0 ? -1 : existing->count + count;
+        }
       }
+      result.lots.push_back(std::move(lot));
     }
+
+    for (auto& robot : totals)
+    {
+      if (robot.count > 0)
+      {
+        robot.name = std::to_string(robot.count) + " x " + robot.name;
+      }
+      result.robots.push_back(std::move(robot.name));
+    }
+    return result;
   }
 
-  void append_stat(std::string& line, std::string_view label, std::string_view value)
+  struct group_position
   {
-    if (value.empty() || value == "-")
+    const wiki_group* group = nullptr;
+    int wave = 0;
+  };
+
+  group_position following_group(const wiki_mission& mission, std::span<const wiki_group* const> groups,
+                                 std::size_t index, int current_wave)
+  {
+    if (index + 1 < groups.size())
     {
-      return;
+      return {groups[index + 1], current_wave};
     }
-    if (!line.empty())
+
+    if (static_cast<std::size_t>(current_wave) < mission.waves.size())
     {
-      line += " | ";
+      const auto& following = mission.waves[current_wave];
+      const auto first = std::ranges::find_if(following.groups, [](const wiki_group& group)
+      {
+        return !group.support;
+      });
+      if (first != following.groups.end())
+      {
+        return {&*first, current_wave + 1};
+      }
     }
-    line += label;
-    line += ' ';
-    line += value;
+    return {};
   }
 
-  void append_group(std::vector<std::string>& out, const wiki_group& group, std::string_view role)
+  std::string group_label(std::string_view role, group_position position, int current_wave)
   {
-    std::string header(role);
-    header += group.id;
-    out.push_back(std::move(header));
-    for (const auto note : group.notes)
+    std::string label(role);
+    label += ' ';
+    if (position.wave != current_wave)
     {
-      out.emplace_back(note);
+      label += "V" + std::to_string(position.wave) + " ";
     }
-
-    for (const auto& pack : group.packs)
-    {
-      for (const auto& unit : pack.units)
-      {
-        auto label = unit_label(unit);
-        if (unit.icons.size() == 1 && unit.icons.begin()->crit)
-        {
-          label += " - Critiques";
-        }
-        if (unit.icons.size() > 1)
-        {
-          label += " [";
-          for (auto icon = unit.icons.begin(); icon != unit.icons.end(); ++icon)
-          {
-            if (icon != unit.icons.begin())
-            {
-              label += " + ";
-            }
-            label += icon->label;
-            if (icon->giant)
-            {
-              label += " (geant)";
-            }
-            if (icon->crit)
-            {
-              label += " (crit)";
-            }
-          }
-          label += ']';
-        }
-        out.push_back(std::move(label));
-        for (const auto note : unit.notes)
-        {
-          out.emplace_back(note);
-        }
-      }
-      std::string counts;
-      append_stat(counts, "Par lot", pack.batch);
-      append_stat(counts, "Max actifs", pack.max_active);
-      append_stat(counts, "Total", pack.total);
-      append_stat(counts, "Credits", pack.credits);
-      if (!counts.empty())
-      {
-        out.push_back(std::move(counts));
-      }
-      std::string delays;
-      append_stat(delays, "Delai de depart (s)", pack.start_delay);
-      append_stat(delays, "Intervalle (s)", pack.interval);
-      if (!delays.empty())
-      {
-        out.push_back(std::move(delays));
-      }
-      for (const auto note : pack.notes)
-      {
-        out.emplace_back(note);
-      }
-    }
+    label += position.group->id;
+    return label;
   }
 
   void catalog_diagnostic(std::vector<std::string>& details, const wave_snapshot& wave,
@@ -385,7 +426,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   if (!mission)
   {
     active_wave_ = nullptr;
-    next_robots.clear();
+    group_rows = {};
     details.clear();
     return;
   }
@@ -398,7 +439,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
       (wave.maximum > 0 && static_cast<std::size_t>(wave.maximum) != planned_count))
   {
     active_wave_ = nullptr;
-    next_robots.clear();
+    group_rows = {};
     catalog_error = "Numerotation differente du planning";
     const auto groups = valid_wave_index ? mission->waves[wave.current - 1].groups.size() : 0;
     catalog_diagnostic(details, wave, catalog_error, planned_count, groups);
@@ -438,7 +479,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
 
   if (main_groups_.empty())
   {
-    next_robots.clear();
+    group_rows = {};
     catalog_error = "Groupe principal absent du planning";
     catalog_diagnostic(details, wave, catalog_error, planned_count, planned_wave->groups.size());
     return;
@@ -452,75 +493,41 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
 
   const auto estimated = progress_.update(group_counts_, wave, same_wave && !rebuild_groups,
                                            spawns, support_icons_);
-  const wiki_group* selected = nullptr;
-  const wiki_group* upcoming = nullptr;
-  if (estimated.index >= 0 && static_cast<std::size_t>(estimated.index) < main_groups_.size())
-  {
-    const auto index = static_cast<std::size_t>(estimated.index);
-    selected = main_groups_[index];
-    if (index + 1 < main_groups_.size())
-    {
-      upcoming = main_groups_[index + 1];
-      next_wave = wave.current;
-    }
-    else if (static_cast<std::size_t>(wave.current) < mission->waves.size())
-    {
-      const auto& following = mission->waves[wave.current];
-      const auto first = std::ranges::find_if(following.groups, [](const wiki_group& group) { return !group.support; });
-      if (first != following.groups.end())
-      {
-        upcoming = &*first;
-        next_wave = wave.current + 1;
-      }
-    }
-  }
-  else
-  {
-    upcoming = main_groups_.front();
-    next_wave = wave.current;
-  }
+  const bool has_estimate = estimated.index >= 0 &&
+                            static_cast<std::size_t>(estimated.index) < main_groups_.size();
+  const auto current_index = has_estimate ? static_cast<std::size_t>(estimated.index) : 0;
+  const auto* selected = has_estimate ? main_groups_[current_index] : nullptr;
+  const group_position first{main_groups_[current_index], wave.current};
+  const auto second = following_group(*mission, main_groups_, current_index, wave.current);
+  const auto next = has_estimate ? second : first;
 
   opening_estimate = estimated.evidence == progress_evidence::opening;
   current_group = selected ? selected->id : std::string_view{};
-  next_group = upcoming ? upcoming->id : std::string_view{};
+  next_group = next.group ? next.group->id : std::string_view{};
+  next_wave = next.wave;
 
-  if (!rebuild_groups && selected == detail_current_ && upcoming == detail_next_ &&
+  if (!rebuild_groups && selected == detail_current_ && second.group == detail_next_ &&
       estimated.evidence == detail_evidence_)
   {
     return;
   }
   detail_current_ = selected;
-  detail_next_ = upcoming;
+  detail_next_ = second.group;
   detail_evidence_ = estimated.evidence;
-  next_robots.clear();
-  details.clear();
 
-  details.emplace_back(wave_label);
-  details.emplace_back(evidence_label(estimated.evidence));
-  if (selected)
+  const char* first_role = has_estimate ? (opening_estimate ? "Debut estime" : "Estimee") : "Depart";
+  group_rows[0] = describe_group(*first.group, group_label(first_role, first, wave.current));
+  if (second.group)
   {
-    append_group(details, *selected, "Sous-vague estimee ");
+    group_rows[1] = describe_group(*second.group, group_label(has_estimate ? "Suivante" : "Ensuite",
+                                                            second, wave.current));
   }
-  if (upcoming)
+  else
   {
-    append_overview(next_robots, *upcoming);
-    append_group(details, *upcoming, "Sous-vague prevue ");
+    group_rows[1] = {};
+    group_rows[1].label = "Suite";
+    group_rows[1].robots = {"Fin du planning"};
   }
-  for (const auto& group : planned_wave->groups)
-  {
-    if (&group != selected && &group != upcoming)
-    {
-      append_group(details, group, group.support && group.id == "Support" ? "" : "Sous-vague ");
-    }
-  }
-  details.emplace_back("Mission");
-  for (const auto& field : mission->details)
-  {
-    details.push_back(std::string(field.name) + " - " + std::string(field.text));
-  }
-  for (const auto& note : mission->notes)
-  {
-    details.emplace_back(note.name);
-    details.emplace_back(note.text);
-  }
+
+  details = {evidence_label(estimated.evidence)};
 }
