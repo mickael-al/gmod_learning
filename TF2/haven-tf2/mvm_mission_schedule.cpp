@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <initializer_list>
 #include <span>
 
 namespace mvm_hud
@@ -22,37 +21,37 @@ namespace mvm_hud
   struct wiki_unit
   {
     std::string_view name, skill;
-    std::initializer_list<wiki_icon> icons;
-    std::initializer_list<std::string_view> notes;
+    std::span<const wiki_icon> icons;
+    std::span<const std::string_view> notes;
   };
 
   struct wiki_pack
   {
     // Ces colonnes appartiennent a la formation, meme si elle comporte plusieurs classes.
     std::string_view batch, max_active, total, start_delay, interval, credits;
-    std::initializer_list<wiki_unit> units;
-    std::initializer_list<std::string_view> notes;
+    std::span<const wiki_unit> units;
+    std::span<const std::string_view> notes;
   };
 
   struct wiki_group
   {
     std::string_view id;
     bool support;
-    std::initializer_list<wiki_pack> packs;
-    std::initializer_list<std::string_view> notes;
+    std::span<const wiki_pack> packs;
+    std::span<const std::string_view> notes;
   };
 
   struct wiki_wave
   {
     std::string_view label;
-    std::initializer_list<wiki_group> groups;
+    std::span<const wiki_group> groups;
   };
 
   struct wiki_mission
   {
     std::string_view map_id, key, title, difficulty, source;
-    std::initializer_list<wiki_detail> details, notes;
-    std::initializer_list<wiki_wave> waves;
+    std::span<const wiki_detail> details, notes;
+    std::span<const wiki_wave> waves;
   };
 }
 
@@ -62,14 +61,46 @@ namespace
 
 #include "mvm_mission_schedule_data.inc"
 
+  constexpr bool catalog_has_main_groups()
+  {
+    for (const auto& map : mission_maps)
+    {
+      for (const auto& mission : map)
+      {
+        if (mission.waves.empty())
+        {
+          return false;
+        }
+        for (const auto& wave : mission.waves)
+        {
+          bool has_main_group = false;
+          for (const auto& group : wave.groups)
+          {
+            if (group.id.empty() || group.packs.empty())
+            {
+              return false;
+            }
+            has_main_group = has_main_group || !group.support;
+          }
+          if (!has_main_group)
+          {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  static_assert(catalog_has_main_groups(), "Chaque vague MvM doit contenir un groupe principal nomme.");
+
   const wiki_mission* find_mission(const wave_snapshot& wave)
   {
     for (const auto& map : mission_maps)
     {
       const auto plan = std::ranges::find_if(map, [&wave](const wiki_mission& mission)
       {
-        return mission.map_id == wave.map_id && mission.key == wave.mission_id &&
-               (wave.maximum <= 0 || static_cast<int>(mission.waves.size()) == wave.maximum);
+        return mission.map_id == wave.map_id && mission.key == wave.mission_id;
       });
       if (plan != map.end())
       {
@@ -303,12 +334,26 @@ namespace
     }
   }
 
+  void catalog_diagnostic(std::vector<std::string>& details, const wave_snapshot& wave,
+                          std::string_view reason, std::size_t planned_waves, std::size_t groups)
+  {
+    details.clear();
+    details.emplace_back(reason);
+    details.push_back("Carte " + wave.map_id + " | Mission " + wave.mission_id);
+    details.push_back("HUD vague " + std::to_string(wave.current) + "/" +
+                      std::to_string(wave.maximum) + " | Catalogue " +
+                      std::to_string(planned_waves) + " vagues");
+    details.push_back("Groupes de la vague dans le catalogue " + std::to_string(groups));
+  }
+
   const char* evidence_label(progress_evidence evidence)
   {
     switch (evidence)
     {
       case progress_evidence::opening:
         return "Position estimee d'apres le debut du planning";
+      case progress_evidence::wave_percentage:
+        return "Position estimee d'apres la barre et les effectifs du planning";
       case progress_evidence::activation:
         return "Position estimee d'apres les types signales par le HUD";
       case progress_evidence::remaining_delta:
@@ -330,13 +375,14 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   difficulty = {};
   title = {};
   wave_label = {};
+  catalog_error = {};
   current_group = {};
   next_group = {};
   next_wave = 0;
   opening_estimate = false;
 
   const auto* mission = find_mission(wave);
-  if (!mission || wave.current <= 0 || static_cast<std::size_t>(wave.current) > mission->waves.size())
+  if (!mission)
   {
     active_wave_ = nullptr;
     next_robots.clear();
@@ -344,9 +390,25 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     return;
   }
 
-  const auto* planned_wave = mission->waves.begin() + wave.current - 1;
-  const bool changed_wave = planned_wave != active_wave_;
-  if (changed_wave)
+  title = mission->title;
+  difficulty = difficulty_label(mission->difficulty);
+  const auto planned_count = mission->waves.size();
+  const bool valid_wave_index = wave.current > 0 && static_cast<std::size_t>(wave.current) <= planned_count;
+  if (!valid_wave_index ||
+      (wave.maximum > 0 && static_cast<std::size_t>(wave.maximum) != planned_count))
+  {
+    active_wave_ = nullptr;
+    next_robots.clear();
+    catalog_error = "Numerotation differente du planning";
+    const auto groups = valid_wave_index ? mission->waves[wave.current - 1].groups.size() : 0;
+    catalog_diagnostic(details, wave, catalog_error, planned_count, groups);
+    return;
+  }
+
+  const auto* planned_wave = &mission->waves[wave.current - 1];
+  wave_label = planned_wave->label;
+  const bool rebuild_groups = planned_wave != active_wave_ || main_groups_.empty();
+  if (rebuild_groups)
   {
     active_wave_ = planned_wave;
     main_groups_.clear();
@@ -366,12 +428,20 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
           }
         }
       }
-      else
+      else if (!group.id.empty() && !group.packs.empty())
       {
         main_groups_.push_back(&group);
         group_counts_.push_back(std::move(counts));
       }
     }
+  }
+
+  if (main_groups_.empty())
+  {
+    next_robots.clear();
+    catalog_error = "Groupe principal absent du planning";
+    catalog_diagnostic(details, wave, catalog_error, planned_count, planned_wave->groups.size());
+    return;
   }
 
   std::vector<progress_count> spawns;
@@ -380,7 +450,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     spawns.push_back({observed.icon, observed.count});
   }
 
-  const auto estimated = progress_.update(group_counts_, wave, same_wave && !changed_wave,
+  const auto estimated = progress_.update(group_counts_, wave, same_wave && !rebuild_groups,
                                            spawns, support_icons_);
   const wiki_group* selected = nullptr;
   const wiki_group* upcoming = nullptr;
@@ -395,29 +465,26 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     }
     else if (static_cast<std::size_t>(wave.current) < mission->waves.size())
     {
-      const auto& following = mission->waves.begin()[wave.current];
+      const auto& following = mission->waves[wave.current];
       const auto first = std::ranges::find_if(following.groups, [](const wiki_group& group) { return !group.support; });
       if (first != following.groups.end())
       {
-        upcoming = first;
+        upcoming = &*first;
         next_wave = wave.current + 1;
       }
     }
   }
-  else if (!main_groups_.empty())
+  else
   {
     upcoming = main_groups_.front();
     next_wave = wave.current;
   }
 
-  title = mission->title;
-  difficulty = difficulty_label(mission->difficulty);
-  wave_label = planned_wave->label;
   opening_estimate = estimated.evidence == progress_evidence::opening;
   current_group = selected ? selected->id : std::string_view{};
   next_group = upcoming ? upcoming->id : std::string_view{};
 
-  if (!changed_wave && selected == detail_current_ && upcoming == detail_next_ &&
+  if (!rebuild_groups && selected == detail_current_ && upcoming == detail_next_ &&
       estimated.evidence == detail_evidence_)
   {
     return;

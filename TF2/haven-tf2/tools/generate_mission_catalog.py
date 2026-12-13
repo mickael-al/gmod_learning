@@ -67,21 +67,40 @@ def flag(value):
     return "true" if value else "false"
 
 
+class BackingArray:
+    def __init__(self, value_type, name):
+        self.value_type = value_type
+        self.name = name
+        self.values = []
+        self.offsets = {}
+
+    def subspan(self, records):
+        records = tuple(records)
+        if not records:
+            return "{}"
+        if records not in self.offsets:
+            self.offsets[records] = len(self.values)
+            self.values.extend(records)
+        return f"{self.name}.subspan({self.offsets[records]}, {len(records)})"
+
+    def render(self):
+        if not self.values:
+            return
+        storage_name = self.name + "_storage"
+        yield f"constexpr {self.value_type} {storage_name}[] = {{"
+        for value in self.values:
+            yield f"    {value},"
+        yield "};"
+        yield f"constexpr std::span<const {self.value_type}> {self.name}{{{storage_name}}};"
+        yield ""
+
+
 def render_icon(icon):
     return record((
         cpp_string(icon["key"]),
         cpp_string(icon["label"]),
         flag(icon.get("giant", False)),
         flag(icon.get("crit", False)),
-    ))
-
-
-def render_unit(unit):
-    return record((
-        cpp_string(unit["name"]),
-        cpp_string(unit["skill"]),
-        record(render_icon(icon) for icon in unit["icons"]),
-        strings(unit.get("notes", [])),
     ))
 
 
@@ -96,40 +115,59 @@ def pack_notes(pack):
             yield note
 
 
-def render_pack(pack):
-    fields = [cpp_string(pack[field]) for field in PACK_FIELDS]
-    fields.append(record(render_unit(unit) for unit in pack["units"]))
-    fields.append(strings(pack_notes(pack)))
-    return record(fields)
+class CatalogueStorage:
+    def __init__(self):
+        self.notes = BackingArray("std::string_view", "catalogue_notes")
+        self.details = BackingArray("wiki_detail", "catalogue_details")
+        self.icons = BackingArray("wiki_icon", "catalogue_icons")
+        self.units = BackingArray("wiki_unit", "catalogue_units")
+        self.packs = BackingArray("wiki_pack", "catalogue_packs")
+        self.groups = BackingArray("wiki_group", "catalogue_groups")
+        self.waves = BackingArray("wiki_wave", "catalogue_waves")
 
+    def render(self):
+        # A record may only reference storage declared above it.
+        for array in (self.notes, self.details, self.icons, self.units,
+                      self.packs, self.groups, self.waves):
+            yield from array.render()
 
-def render_wave(wave):
-    yield f'            {{{cpp_string(wave["label"])}, {{'
-    for group in wave["groups"]:
-        yield f'                {{{cpp_string(group["id"])}, {flag(group["support"])}, {{'
-        for pack in group["packs"]:
-            yield f"                    {render_pack(pack)},"
-        yield f'                }}, {strings(group.get("notes", []))}}},'
-    yield "            }},"
+    def render_unit(self, unit):
+        return record((
+            cpp_string(unit["name"]),
+            cpp_string(unit["skill"]),
+            self.icons.subspan(render_icon(icon) for icon in unit["icons"]),
+            self.notes.subspan(cpp_string(note) for note in unit.get("notes", [])),
+        ))
 
+    def render_pack(self, pack):
+        fields = [cpp_string(pack[field]) for field in PACK_FIELDS]
+        fields.append(self.units.subspan(self.render_unit(unit) for unit in pack["units"]))
+        fields.append(self.notes.subspan(cpp_string(note) for note in pack_notes(pack)))
+        return record(fields)
 
-def render_mission(mission):
-    yield "    {"
-    identity = ("map_id", "key", "title", "difficulty", "source")
-    yield "        " + ", ".join(cpp_string(mission[field]) for field in identity) + ","
-    yield "        {"
-    for name, value in mission.get("details", []):
-        yield f"            {strings((name, value))},"
-    yield "        },"
-    yield "        {"
-    for note in mission.get("notes", []):
-        yield f'            {strings((note["section"], note["text"]))},'
-    yield "        },"
-    yield "        {"
-    for wave in mission["waves"]:
-        yield from render_wave(wave)
-    yield "        },"
-    yield "    },"
+    def render_group(self, group):
+        return record((
+            cpp_string(group["id"]),
+            flag(group["support"]),
+            self.packs.subspan(self.render_pack(pack) for pack in group["packs"]),
+            self.notes.subspan(cpp_string(note) for note in group.get("notes", [])),
+        ))
+
+    def render_wave(self, wave):
+        return record((
+            cpp_string(wave["label"]),
+            self.groups.subspan(self.render_group(group) for group in wave["groups"]),
+        ))
+
+    def render_mission(self, mission):
+        identity = ("map_id", "key", "title", "difficulty", "source")
+        fields = [cpp_string(mission[field]) for field in identity]
+        fields.append(self.details.subspan(strings(pair) for pair in mission.get("details", [])))
+        fields.append(self.details.subspan(
+            strings((note["section"], note["text"])) for note in mission.get("notes", [])
+        ))
+        fields.append(self.waves.subspan(self.render_wave(wave) for wave in mission["waves"]))
+        return record(fields)
 
 
 def load_missions(paths):
@@ -156,16 +194,25 @@ def load_missions(paths):
 
 
 def build_catalogue(by_map):
+    storage = CatalogueStorage()
+    mission_arrays = {
+        map_id: [storage.render_mission(mission)
+                 for mission in sorted(missions, key=lambda mission: mission["key"])]
+        for map_id, missions in sorted(by_map.items())
+    }
+
     yield "// Generated by generate_mission_catalog.py from the Official TF2 Wiki mission tables."
+    yield "// Spans refer to static backing arrays and preserve mission, wave and row order."
     yield ""
-    for map_id, missions in sorted(by_map.items()):
+    yield from storage.render()
+    for map_id, missions in mission_arrays.items():
         yield f"constexpr wiki_mission {map_id}_missions[] = {{"
-        for mission in sorted(missions, key=lambda mission: mission["key"]):
-            yield from render_mission(mission)
+        for mission in missions:
+            yield f"    {mission},"
         yield "};"
         yield ""
     yield "constexpr std::span<const wiki_mission> mission_maps[] = {"
-    for map_id in sorted(by_map):
+    for map_id in mission_arrays:
         yield f"    {map_id}_missions,"
     yield "};"
     yield ""

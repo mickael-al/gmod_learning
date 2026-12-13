@@ -25,6 +25,7 @@ namespace mvm_hud
     std::string_view difficulty;
     std::string_view title;
     std::string_view wave_label;
+    std::string_view catalog_error;
     std::string_view current_group;
     std::string_view next_group;
     int next_wave = 0;

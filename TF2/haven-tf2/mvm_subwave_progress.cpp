@@ -113,29 +113,40 @@ namespace
     }
   }
 
-  int compatible_wave_prefix(std::span<const progress_group> groups, const wave_snapshot& wave)
+  subwave_estimate estimate_from_wave_progress(std::span<const progress_group> groups,
+                                                const wave_snapshot& wave)
   {
-    const std::int64_t defeated = std::int64_t(wave.initial_enemies) - wave.remaining;
-    if (defeated <= 0 || wave.remaining < 0)
+    if (wave.initial_enemies <= 0 || wave.remaining < 0 || wave.remaining >= wave.initial_enemies)
     {
-      return -1;
+      return {};
     }
 
-    std::int64_t prefix = 0;
-    int candidate = -1;
-    for (std::size_t i = 0; i < groups.size(); ++i)
+    std::int64_t planned_total = 0;
+    for (const auto& group : groups)
     {
-      if (groups[i].total < 0)
+      if (group.total <= 0)
       {
-        return -1;
+        return {};
       }
-      prefix += groups[i].total;
-      if (candidate < 0 && defeated <= prefix)
+      planned_total += group.total;
+    }
+
+    const std::int64_t defeated = std::int64_t(wave.initial_enemies) - wave.remaining;
+    const bool matching_total = planned_total == wave.initial_enemies;
+    // La barre compte les robots. Chaque groupe occupe une portion proportionnelle a son effectif.
+    const auto position = matching_total ? static_cast<long double>(defeated) :
+        (static_cast<long double>(defeated) * planned_total) / wave.initial_enemies;
+    std::int64_t prefix = 0;
+    for (std::size_t index = 0; index < groups.size(); ++index)
+    {
+      prefix += groups[index].total;
+      if (position <= prefix)
       {
-        candidate = static_cast<int>(i);
+        return {static_cast<int>(index), matching_total ? progress_evidence::wave_total :
+                                                          progress_evidence::wave_percentage};
       }
     }
-    return prefix == wave.initial_enemies ? candidate : -1;
+    return {};
   }
 
   bool catalogue_matches_remaining(std::span<const progress_group> groups, const wave_snapshot& wave)
@@ -159,6 +170,16 @@ namespace
       planned_total += group_total;
     }
     if (planned_total != wave.initial_enemies || planned_total <= wave.remaining)
+    {
+      return false;
+    }
+
+    std::int64_t classified_remaining = 0;
+    for (const auto& enemy : wave.enemies)
+    {
+      classified_remaining += enemy.remaining;
+    }
+    if (classified_remaining != wave.remaining)
     {
       return false;
     }
@@ -239,6 +260,7 @@ mvm_hud::subwave_estimate mvm_hud::subwave_progress::update(
     }
   }
 
+  subwave_estimate bar_estimate;
   if (wave.has_composition)
   {
     for (const auto& enemy : previous_counts_)
@@ -268,7 +290,11 @@ mvm_hud::subwave_estimate mvm_hud::subwave_progress::update(
       }
     }
 
-    advance(estimate_, compatible_wave_prefix(groups, wave), progress_evidence::wave_total);
+    bar_estimate = estimate_from_wave_progress(groups, wave);
+    if (bar_estimate.evidence == progress_evidence::wave_total)
+    {
+      advance(estimate_, bar_estimate.index, bar_estimate.evidence);
+    }
     if (opening_counts_.empty() && catalogue_matches_remaining(groups, wave))
     {
       estimate_joined_wave(groups, wave, estimate_);
@@ -291,6 +317,14 @@ mvm_hud::subwave_estimate mvm_hud::subwave_progress::update(
     {
       advance(estimate_, progress.capacity_group, progress_evidence::observed_spawns);
     }
+  }
+
+  // Si les deux totaux different, cette position reste un repli
+  // et laisse la priorite aux activations et pertes observees.
+  if (bar_estimate.evidence == progress_evidence::wave_percentage &&
+      estimate_.evidence <= progress_evidence::opening)
+  {
+    return bar_estimate;
   }
 
   return estimate_;

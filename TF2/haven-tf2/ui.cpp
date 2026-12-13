@@ -392,14 +392,17 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
     std::string status;
     const auto estimate = std::string(schedule.opening_estimate ? "Debut estime " : "Estimee ") +
                           std::string(schedule.current_group);
-    if (wave.between_waves && !schedule.next_group.empty())
+    if (!schedule.catalog_error.empty())
+    {
+      status = std::string(schedule.catalog_error);
+    }
+    else if (wave.between_waves && !schedule.next_group.empty())
     {
       status = "Premiere sous-vague " + std::string(schedule.next_group);
     }
     else if (schedule.current_group.empty())
     {
-      status = schedule.next_group.empty() ? "Synchronisation de la sous-vague" :
-               "Planning au depart " + std::string(schedule.next_group);
+      status = "Planning au depart " + std::string(schedule.next_group);
     }
     else if (schedule.next_group.empty())
     {

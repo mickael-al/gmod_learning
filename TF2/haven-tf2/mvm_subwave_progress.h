@@ -25,6 +25,7 @@ namespace mvm_hud
   {
     none,
     opening,
+    wave_percentage,
     activation,
     remaining_delta,
     wave_total,
