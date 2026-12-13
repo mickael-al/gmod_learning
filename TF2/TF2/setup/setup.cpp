@@ -77,7 +77,7 @@ void __fastcall hk_paint_traverse(ipanel* ecx, PVOID edx, unsigned int vgui_pane
 namespace s
 {
 
-	void setup_interfaces()
+	bool setup_interfaces()
 	{
 		MessageBoxW(nullptr, L"[I01] Entree dans setup_interfaces()", L"Debug TF2", MB_OK);
 
@@ -92,6 +92,11 @@ namespace s
 			+ L"\nVGUI : " + (vgui ? L"OK" : L"absente")
 			+ L"\nSurface : " + (mat ? L"OK" : L"absente");
 		MessageBoxW(nullptr, factoryStatus.c_str(), L"Debug TF2", MB_OK);
+		if (!client || !engine || !vgui || !mat)
+		{
+			MessageBoxW(nullptr, L"[E02] Fonctions CreateInterface incompletes", L"Debug TF2", MB_OK);
+			return false;
+		}
 
 		// client
 		i::client		= static_cast<ibaseclientdll*>(client("VClient017", nullptr));
@@ -100,6 +105,16 @@ namespace s
 			+ L"\nClient : " + (i::client ? L"OK" : L"absente")
 			+ L"\nListe des entites : " + (i::entitylist ? L"OK" : L"absente");
 		MessageBoxW(nullptr, clientStatus.c_str(), L"Debug TF2", MB_OK);
+		if (!i::client || !i::entitylist)
+		{
+			MessageBoxW(nullptr, L"[E03] Interfaces client incompletes", L"Debug TF2", MB_OK);
+			return false;
+		}
+
+#if defined(_WIN64)
+		MessageBoxW(nullptr, L"[E04] Lecture historique de clientmode indisponible en x64", L"Debug TF2", MB_OK);
+		return false;
+#else
 		i::clientmode	= **(iclientmodeshared***)((*(DWORD**)i::client)[10] + 0x5);
 
 		MessageBoxW(nullptr, L"[I04] Bloc client termine", L"Debug TF2", MB_OK);
@@ -122,6 +137,8 @@ namespace s
 		i::surface		= static_cast<isurface*>(mat("VGUI_Surface030", nullptr));
 		i::panel		= static_cast<ipanel*>(vgui("VGUI_Panel009", nullptr));
 
+		return true;
+#endif
 	}
 
 	void setup_hooks()

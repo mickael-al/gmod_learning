@@ -6,7 +6,7 @@
 
 namespace s
 {
-	extern void setup_interfaces();
+	extern bool setup_interfaces();
 	extern void setup_hooks();
 	extern bool ready_to_blast();
 }

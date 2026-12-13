@@ -6,7 +6,10 @@ DWORD WINAPI init(LPVOID lpparam)
 	if (s::ready_to_blast())
 	{
 		MessageBoxW(nullptr, L"[02] Client prêt", L"Debug TF2", MB_OK);
-		s::setup_interfaces();
+		if (!s::setup_interfaces())
+		{
+			return FALSE;
+		}
 		MessageBoxW(nullptr, L"[03] Configuration des interfaces terminée", L"Debug TF2", MB_OK);
 		s::setup_hooks();
 		MessageBoxW(nullptr, L"[04] Initialisation terminée", L"Debug TF2", MB_OK);
