@@ -2,9 +2,10 @@
 #include "mvm_wave_hud.h"
 
 #include <algorithm>
-
+#include <array>
 #include <chrono>
 #include <cstdio>
+#include <utility>
 
 namespace {
 const char* bot_count_text(std::chrono::steady_clock::time_point now) {
@@ -35,15 +36,113 @@ const char* bot_count_text(std::chrono::steady_clock::time_point now) {
   return text;
 }
 
-void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_hud::wave_snapshot& wave, int alpha)
+enum mvm_enemy_group
 {
+  arrived_group,
+  expected_group,
+  appeared_group,
+  other_group,
+  mvm_group_count
+};
+
+struct spawn_signal
+{
+  std::string icon;
+  std::chrono::steady_clock::time_point highlight_until;
+};
+
+struct mvm_panel_state
+{
+  mvm_hud::wave_snapshot wave;
+  std::vector<spawn_signal> seen;
+  std::array<std::vector<std::size_t>, mvm_group_count> groups;
+
+  void update(std::chrono::steady_clock::time_point now)
+  {
+    auto next = mvm_hud::read();
+    const bool same_wave = wave.has_activity && next.has_activity &&
+                           wave.current == next.current && wave.maximum == next.maximum &&
+                           wave.initial_enemies == next.initial_enemies && next.remaining <= wave.remaining;
+    if (!same_wave || next.between_waves)
+    {
+      seen.clear();
+    }
+
+    for (const auto& icon : next.active_icons)
+    {
+      if (find_signal(icon) != seen.end())
+      {
+        continue;
+      }
+
+      // Un type deja signale au premier releve sert de reference.
+      const auto until = same_wave ? now + std::chrono::seconds(4) : now;
+      seen.push_back({icon, until});
+    }
+
+    for (auto& group : groups)
+    {
+      group.clear();
+    }
+
+    for (std::size_t index = 0; index < next.enemies.size(); ++index)
+    {
+      const auto& enemy = next.enemies[index];
+      auto group = other_group;
+      if (next.has_activity && enemy.icon != "tank")
+      {
+        const auto signal = find_signal(enemy.icon);
+        if (signal == seen.end())
+        {
+          group = expected_group;
+        }
+        else
+        {
+          group = now < signal->highlight_until ? arrived_group : appeared_group;
+        }
+      }
+      groups[group].push_back(index);
+    }
+
+    wave = std::move(next);
+  }
+
+  std::vector<spawn_signal>::const_iterator find_signal(const std::string& icon) const
+  {
+    return std::find_if(seen.begin(), seen.end(), [&icon](const auto& signal)
+    {
+      return signal.icon == icon;
+    });
+  }
+};
+
+int grid_rows(std::size_t item_count, int columns)
+{
+  return (static_cast<int>(item_count) + columns - 1) / columns;
+}
+
+void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& panel, int alpha)
+{
+  const auto& wave = panel.wave;
   const int columns = (wave.enemies.size() > 8 || wave.support.size() > 8) ? 2 : 1;
-  const int enemy_rows = (static_cast<int>(wave.enemies.size()) + columns - 1) / columns;
-  const int support_rows = (static_cast<int>(wave.support.size()) + columns - 1) / columns;
+  const std::array<const char*, mvm_group_count> group_names = {
+    "Arrivee signalee", "Types encore attendus", "Types deja apparus",
+    wave.has_activity ? "Autres ennemis" : nullptr
+  };
+  const int support_rows = grid_rows(wave.support.size(), columns);
+
+  int enemy_rows = 0;
+  for (std::size_t group = 0; group < panel.groups.size(); ++group)
+  {
+    if (!panel.groups[group].empty())
+    {
+      enemy_rows += grid_rows(panel.groups[group].size(), columns) + (group_names[group] ? 1 : 0);
+    }
+  }
 
   auto& area = window.m_area;
   constexpr float row_height = 17.f;
-  const float enemy_height = row_height * (enemy_rows > 0 ? enemy_rows : 1);
+  const float enemy_height = row_height * (std::max)(enemy_rows, 1);
   area.m_h = 63.f + enemy_height + (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
   window.paint();
 
@@ -52,6 +151,7 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_hud::wave_sn
   const color foreground(255, 255, 255, alpha);
   const color muted(190, 197, 200, alpha);
   const color giant(238, 195, 126, alpha);
+  const color arrival(117, 212, 231, alpha);
 
   char heading[48];
   if (wave.maximum > 0)
@@ -86,17 +186,37 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_hud::wave_sn
 
   const float column_width = width / static_cast<float>(columns);
   const int name_limit = columns == 2 ? 18 : 40;
-  for (std::size_t index = 0; index < wave.enemies.size(); ++index)
+  float group_y = enemy_y;
+  for (std::size_t group = 0; group < panel.groups.size(); ++group)
   {
-    const auto& enemy = wave.enemies[index];
-    char label[80];
-    std::snprintf(label, sizeof(label), "%d x %s%.*s", enemy.remaining,
-                  enemy.giant ? "Geant " : "", enemy.giant ? name_limit - 6 : name_limit, enemy.name.c_str());
+    const auto& rows = panel.groups[group];
+    if (rows.empty())
+    {
+      continue;
+    }
 
-    draw.text(draw.fonts.main,
-              {x + static_cast<float>(index % columns) * column_width,
-               enemy_y + static_cast<float>(index / columns) * row_height},
-              label, enemy.giant ? giant : foreground, text_align_left);
+    const bool just_arrived = group == arrived_group;
+    if (group_names[group])
+    {
+      draw.text(draw.fonts.main, {x, group_y}, group_names[group], just_arrived ? arrival : muted,
+                text_align_left);
+      group_y += row_height;
+    }
+
+    for (std::size_t index = 0; index < rows.size(); ++index)
+    {
+      const auto& enemy = wave.enemies[rows[index]];
+      char label[80]{};
+      std::snprintf(label, sizeof(label), "%d x %s%.*s", enemy.remaining,
+                    enemy.giant ? "Geant " : "", enemy.giant ? name_limit - 6 : name_limit, enemy.icon.c_str());
+      std::ranges::replace(label, '_', ' ');
+
+      draw.text(draw.fonts.main,
+                {x + static_cast<float>(index % columns) * column_width,
+                 group_y + static_cast<float>(index / columns) * row_height},
+                label, just_arrived ? arrival : (enemy.giant ? giant : foreground), text_align_left);
+    }
+    group_y += grid_rows(rows.size(), columns) * row_height;
   }
 
   if (!wave.support.empty())
@@ -105,8 +225,9 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_hud::wave_sn
     draw.text(draw.fonts.main, {x, support_y}, "Soutien", muted, text_align_left);
     for (std::size_t index = 0; index < wave.support.size(); ++index)
     {
-      char label[64];
+      char label[64]{};
       std::snprintf(label, sizeof(label), "%.*s", name_limit, wave.support[index].c_str());
+      std::ranges::replace(label, '_', ' ');
       draw.text(draw.fonts.main,
                 {x + static_cast<float>(index % columns) * column_width,
                  support_y + (static_cast<float>(index / columns) + 1.f) * row_height},
@@ -156,24 +277,29 @@ void c_ui::on_paint() {
 
   this->m_fade = this->m_open ? fminf(this->m_fade + 0.01f, 1.f)
                             : fmaxf(this->m_fade - 0.01f, 0.f);
+  static auto next_wave_read = now;
+  static mvm_panel_state panel;
   if (this->m_windows.empty() || this->m_fade == 0.f)
   {
+    if (panel.wave.current > 0)
+    {
+      panel = {};
+    }
+    next_wave_read = now;
     return;
   }
 
-  static auto next_wave_read = now;
-  static mvm_hud::wave_snapshot wave;
   if (now >= next_wave_read)
   {
-    wave = mvm_hud::read();
+    panel.update(now);
     next_wave_read = now + std::chrono::milliseconds(250);
   }
 
   auto& window = *this->m_windows.front();
   const int alpha = static_cast<int>(255.f * this->m_fade);
-  if (wave.current > 0)
+  if (panel.wave.current > 0)
   {
-    draw_mvm_panel(this->m_draw, window, wave, alpha);
+    draw_mvm_panel(this->m_draw, window, panel, alpha);
   }
   else
   {

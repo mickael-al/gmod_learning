@@ -9,7 +9,7 @@ namespace mvm_hud
 {
   struct enemy_row
   {
-    std::string name;
+    std::string icon;
     int remaining;
     bool giant;
   };
@@ -21,8 +21,11 @@ namespace mvm_hud
     int initial_enemies = 0;
     std::int64_t remaining = 0;
     bool has_composition = false;
+    bool has_activity = false;
+    bool between_waves = false;
     std::vector<enemy_row> enemies;
     std::vector<std::string> support;
+    std::vector<std::string> active_icons;
   };
 
   wave_snapshot read();

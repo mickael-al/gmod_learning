@@ -16,6 +16,23 @@ namespace
   constexpr int slots_per_bank = 12;
   constexpr int icon_name_size = 64;
 
+  struct bank_fields
+  {
+    const char* counts;
+    const char* flags;
+    const char* icons;
+    const char* activity;
+  };
+
+  constexpr bank_fields first_bank = {
+    "m_nMannVsMachineWaveClassCounts", "m_nMannVsMachineWaveClassFlags",
+    "m_iszMannVsMachineWaveClassNames", "m_bMannVsMachineWaveClassActive"
+  };
+  constexpr bank_fields second_bank = {
+    "m_nMannVsMachineWaveClassCounts2", "m_nMannVsMachineWaveClassFlags2",
+    "m_iszMannVsMachineWaveClassNames2", "m_bMannVsMachineWaveClassActive2"
+  };
+
   const recv_prop* find_hud_property(const recv_table& table, const char* name)
   {
     if (!table.m_props)
@@ -35,7 +52,8 @@ namespace
     return nullptr;
   }
 
-  bool read_number(const char* resource, const recv_prop* property, int& result)
+  template <typename T>
+  bool read_integer(const char* resource, const recv_prop* property, T& result)
   {
     if (!property || property->m_recv_type != dpt_int || property->m_offset < 0)
     {
@@ -43,6 +61,19 @@ namespace
     }
 
     std::memcpy(&result, resource + property->m_offset, sizeof(result));
+    return true;
+  }
+
+  bool read_flag(const char* resource, const recv_prop* property, bool& result)
+  {
+    // RecvPropBool utilise DPT_Int avec une valeur stockee sur un octet.
+    std::uint8_t value = 0;
+    if (!read_integer(resource, property, value) || value > 1)
+    {
+      return false;
+    }
+
+    result = value != 0;
     return true;
   }
 
@@ -57,11 +88,11 @@ namespace
   }
 
   bool read_bank(mvm_hud::wave_snapshot& wave, const char* resource, const recv_table& table,
-                 const char* count_name, const char* flags_name, const char* icon_name, bool required)
+                 const bank_fields& fields, bool required)
   {
-    const auto* counts = find_hud_property(table, count_name);
-    const auto* flags = find_hud_property(table, flags_name);
-    const auto* icons = find_hud_property(table, icon_name);
+    const auto* counts = find_hud_property(table, fields.counts);
+    const auto* flags = find_hud_property(table, fields.flags);
+    const auto* icons = find_hud_property(table, fields.icons);
     if (!required && !counts && !flags && !icons)
     {
       return true;
@@ -86,6 +117,12 @@ namespace
       return false;
     }
 
+    const auto* activity = find_hud_property(table, fields.activity);
+    const auto* activity_table = array_table(activity);
+    const bool has_bank_activity = activity_table && activity_table->m_props &&
+                                   activity_table->m_num_of_props == slots;
+    wave.has_activity = wave.has_activity && has_bank_activity;
+
     const char* count_base = resource + counts->m_offset;
     const char* flag_base = resource + flags->m_offset;
     const char* icon_base = resource + icons->m_offset + icon_property.m_offset;
@@ -94,8 +131,8 @@ namespace
     {
       int count = 0;
       int category = 0;
-      if (!read_number(count_base, &count_table->m_props[slot], count) ||
-          !read_number(flag_base, &flag_table->m_props[slot], category))
+      if (!read_integer(count_base, &count_table->m_props[slot], count) ||
+          !read_integer(flag_base, &flag_table->m_props[slot], category))
       {
         return false;
       }
@@ -107,19 +144,29 @@ namespace
         continue;
       }
 
-      std::string label(icon, end);
-      std::replace(label.begin(), label.end(), '_', ' ');
+      std::string name(icon, end);
+      if (wave.has_activity && !wave.between_waves)
+      {
+        bool active = false;
+        wave.has_activity = read_flag(resource + activity->m_offset, &activity_table->m_props[slot], active);
+        // Le HUD active une icone par nom, parfois partagee entre plusieurs categories.
+        if (active && std::find(wave.active_icons.begin(), wave.active_icons.end(), name) == wave.active_icons.end())
+        {
+          wave.active_icons.push_back(name);
+        }
+      }
+
       if ((category & support_flag) || ((category & mission_flag) && count > 0))
       {
-        if (std::find(wave.support.begin(), wave.support.end(), label) == wave.support.end())
+        if (std::find(wave.support.begin(), wave.support.end(), name) == wave.support.end())
         {
-          wave.support.push_back(std::move(label));
+          wave.support.push_back(std::move(name));
         }
       }
       else if ((category & (normal_flag | giant_flag)) && !(category & mission_flag) && count > 0)
       {
         wave.remaining += count;
-        wave.enemies.push_back({std::move(label), count, (category & giant_flag) != 0});
+        wave.enemies.push_back({std::move(name), count, (category & giant_flag) != 0});
       }
     }
 
@@ -129,23 +176,28 @@ namespace
   mvm_hud::wave_snapshot read_resource(const char* resource, const recv_table& table)
   {
     mvm_hud::wave_snapshot wave;
-    if (!read_number(resource, find_hud_property(table, "m_nMannVsMachineWaveCount"), wave.current) ||
+    if (!read_integer(resource, find_hud_property(table, "m_nMannVsMachineWaveCount"), wave.current) ||
         wave.current <= 0)
     {
       return {};
     }
 
-    read_number(resource, find_hud_property(table, "m_nMannVsMachineMaxWaveCount"), wave.maximum);
-    read_number(resource, find_hud_property(table, "m_nMannVsMachineWaveEnemyCount"), wave.initial_enemies);
-    wave.has_composition = read_bank(wave, resource, table, "m_nMannVsMachineWaveClassCounts",
-                                     "m_nMannVsMachineWaveClassFlags", "m_iszMannVsMachineWaveClassNames", true) &&
-                           read_bank(wave, resource, table, "m_nMannVsMachineWaveClassCounts2",
-                                     "m_nMannVsMachineWaveClassFlags2", "m_iszMannVsMachineWaveClassNames2", false);
+    read_integer(resource, find_hud_property(table, "m_nMannVsMachineMaxWaveCount"), wave.maximum);
+    read_integer(resource, find_hud_property(table, "m_nMannVsMachineWaveEnemyCount"), wave.initial_enemies);
+    wave.has_activity = read_flag(resource, find_hud_property(table, "m_bMannVsMachineBetweenWaves"),
+                                  wave.between_waves);
+    wave.has_composition = read_bank(wave, resource, table, first_bank, true) &&
+                           read_bank(wave, resource, table, second_bank, false);
     if (!wave.has_composition)
     {
       wave.enemies.clear();
       wave.support.clear();
       wave.remaining = 0;
+      wave.has_activity = false;
+    }
+    if (!wave.has_activity)
+    {
+      wave.active_icons.clear();
     }
 
     return wave;
