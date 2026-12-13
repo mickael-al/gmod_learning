@@ -226,6 +226,7 @@
     <ClCompile Include="tier0.cpp" />
     <ClCompile Include="mvm_wave_hud.cpp" />
     <ClCompile Include="mvm_mission_schedule.cpp" />
+    <ClCompile Include="mvm_subwave_progress.cpp" />
     <ClCompile Include="mvm_spawn_markers.cpp" />
     <ClCompile Include="ui.cpp" />
     <ClCompile Include="utils.cpp" />
@@ -368,6 +369,7 @@
     <ClInclude Include="tier0.h" />
     <ClInclude Include="mvm_wave_hud.h" />
     <ClInclude Include="mvm_mission_schedule.h" />
+    <ClInclude Include="mvm_subwave_progress.h" />
     <ClInclude Include="mvm_mission_schedule_data.inc" />
     <ClInclude Include="ui.h" />
     <ClInclude Include="usercmd.h" />

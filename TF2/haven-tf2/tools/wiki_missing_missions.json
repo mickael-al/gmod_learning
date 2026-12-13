@@ -1,0 +1,2941 @@
+[
+  {
+    "key": "mvm_decoy_expert1",
+    "map_id": "mvm_decoy",
+    "title": "Desperation",
+    "difficulty": "Expert",
+    "source": "https://wiki.teamfortress.com/wiki/Desperation_(mission)",
+    "details": [
+      [
+        "Name",
+        "Desperation"
+      ],
+      [
+        "File name",
+        "mvm_decoy_expert1.pop"
+      ],
+      [
+        "Developer(s)",
+        "Valve"
+      ],
+      [
+        "Map",
+        "Decoy"
+      ],
+      [
+        "Mission type",
+        "Invasion"
+      ],
+      [
+        "Waves",
+        "7"
+      ],
+      [
+        "Difficulty",
+        "Expert"
+      ],
+      [
+        "Starting credits",
+        "400"
+      ],
+      [
+        "Maximum possible credits",
+        "7300"
+      ],
+      [
+        "Minimum respawn wave time",
+        "7"
+      ],
+      [
+        "Maximum respawn wave time",
+        "14"
+      ],
+      [
+        "Fixed respawn time",
+        "No"
+      ],
+      [
+        "Tour",
+        "Operation Gear Grinder"
+      ],
+      [
+        "Sentry Buster spawn time",
+        "5 seconds"
+      ],
+      [
+        "Sentry Buster respawn time",
+        "20 seconds"
+      ]
+    ],
+    "notes": [],
+    "waves": [
+      {
+        "label": "Wave 1 (900 Credits)",
+        "groups": [
+          {
+            "id": "1A-1",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "8",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "5",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "1A-2",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "4",
+                "total": "4",
+                "start_delay": "20",
+                "interval": "25",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Demoknight",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoknight",
+                        "label": "Demoknight",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "1B",
+            "support": false,
+            "notes": [
+              "Se déclenche quand 1A-1 a fini de spawner"
+            ],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "8",
+                "total": "16",
+                "start_delay": "5",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "1C",
+            "support": false,
+            "notes": [
+              "Se déclenche quand 1B a fini de spawner"
+            ],
+            "packs": [
+              {
+                "batch": "10",
+                "max_active": "10",
+                "total": "30",
+                "start_delay": "0",
+                "interval": "30",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout bonk",
+                    "skill": "Hard",
+                    "notes": [
+                      "Combat au corps à corps"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout_bonk",
+                        "label": "Scout bonk",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "5",
+                "max_active": "10",
+                "total": "20",
+                "start_delay": "15",
+                "interval": "0",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 2 (750 Credits)",
+        "groups": [
+          {
+            "id": "2",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "1",
+                "total": "1",
+                "start_delay": "10",
+                "interval": "0",
+                "credits": "150",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Expert",
+                    "notes": [
+                      "Contournement côté droit des défenseurs"
+                    ],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "1",
+                "max_active": "1",
+                "total": "1",
+                "start_delay": "30",
+                "interval": "0",
+                "credits": "150",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Expert",
+                    "notes": [
+                      "Contournement côté gauche des défenseurs"
+                    ],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "1",
+                "max_active": "2",
+                "total": "5",
+                "start_delay": "60",
+                "interval": "25",
+                "credits": "150",
+                "units": [
+                  {
+                    "name": "Scout giant fast",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "scout_giant_fast",
+                        "label": "Scout giant fast",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "7",
+                "max_active": "7",
+                "total": "21",
+                "start_delay": "75",
+                "interval": "15",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "7",
+                "max_active": "14",
+                "total": "42",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Expert",
+                    "notes": [
+                      "Combat au corps à corps",
+                      "Critiques garanties"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "",
+                "total": "",
+                "start_delay": "40",
+                "interval": "30",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 3 (800 Credits)",
+        "groups": [
+          {
+            "id": "3",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "5",
+                "max_active": "10",
+                "total": "40",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "300",
+                "units": [
+                  {
+                    "name": "Heavy steelfist",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "8",
+                "total": "20",
+                "start_delay": "60",
+                "interval": "5",
+                "credits": "250",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "1",
+                "max_active": "1",
+                "total": "1",
+                "start_delay": "100",
+                "interval": "0",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Soldier crit",
+                    "skill": "Normal",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier_crit",
+                        "label": "Soldier crit",
+                        "giant": true,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "4",
+                "total": "30",
+                "start_delay": "70",
+                "interval": "5",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Easy",
+                    "notes": [
+                      "Arrivée par les trois côtés"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "",
+                "total": "",
+                "start_delay": "45",
+                "interval": "20",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sydney sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 3000"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper_sydneysleeper",
+                        "label": "Sydney sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 4 (1000 Credits)",
+        "groups": [
+          {
+            "id": "4",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "2",
+                "start_delay": "0",
+                "interval": "45",
+                "credits": "400",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "22,000",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "2",
+                "total": "4",
+                "start_delay": "30",
+                "interval": "5",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier crit",
+                    "skill": "Normal",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier_crit",
+                        "label": "Soldier crit",
+                        "giant": true,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "5",
+                "max_active": "10",
+                "total": "24",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "5",
+                "max_active": "10",
+                "total": "24",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Sniper bow",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "sniper_bow",
+                        "label": "Sniper bow",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "",
+                "total": "",
+                "start_delay": "20",
+                "interval": "30",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 5 (800 Credits)",
+        "groups": [
+          {
+            "id": "5",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "16",
+                "total": "16",
+                "start_delay": "0",
+                "interval": "25",
+                "credits": "500",
+                "units": [
+                  {
+                    "name": "Heavy deflector",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy_deflector",
+                        "label": "Heavy deflector",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Medic",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "medic",
+                        "label": "Medic",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Pyro",
+                    "skill": "Expert",
+                    "notes": [
+                      "Tir continu"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "4",
+                "total": "12",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "300",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "8",
+                "max_active": "",
+                "total": "",
+                "start_delay": "30",
+                "interval": "15",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 6 (1100 Credits)",
+        "groups": [
+          {
+            "id": "6A-1",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "7",
+                "max_active": "14",
+                "total": "48",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "300",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "6A-2",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "4",
+                "total": "12",
+                "start_delay": "5",
+                "interval": "8",
+                "credits": "300",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "6B-1",
+            "support": false,
+            "notes": [
+              "Attend l’élimination de 6A-1"
+            ],
+            "packs": [
+              {
+                "batch": "7",
+                "max_active": "14",
+                "total": "28",
+                "start_delay": "0",
+                "interval": "5",
+                "credits": "300",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "6B-2",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 6A-2"
+            ],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "4",
+                "total": "4",
+                "start_delay": "25",
+                "interval": "2",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "14",
+                "total": "14",
+                "start_delay": "30",
+                "interval": "2",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "",
+                "total": "",
+                "start_delay": "25",
+                "interval": "20",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 3000"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper",
+                        "label": "Sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 7 (950 Credits)",
+        "groups": [
+          {
+            "id": "7A-1",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "0",
+                "interval": "45",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "35,000",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7A-2",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "4",
+                "total": "12",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7A-3",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "6",
+                "total": "12",
+                "start_delay": "20",
+                "interval": "7",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7B-1",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 7A-2"
+            ],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "4",
+                "total": "16",
+                "start_delay": "10",
+                "interval": "0",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7B-2-1",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 7A-3"
+            ],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "4",
+                "total": "6",
+                "start_delay": "10",
+                "interval": "22",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [
+                      "Contournement côté droit des défenseurs"
+                    ],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7B-2-2",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 7A-3"
+            ],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "4",
+                "total": "6",
+                "start_delay": "10",
+                "interval": "22",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [
+                      "Contournement côté gauche des défenseurs"
+                    ],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7C-1",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 7B-1"
+            ],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "8",
+                "total": "12",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Scout giant fast",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "scout_giant_fast",
+                        "label": "Scout giant fast",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "7C-2",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 7B-2-1"
+            ],
+            "packs": [
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "50",
+                "interval": "",
+                "credits": "0",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "45,000",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "",
+                "total": "",
+                "start_delay": "70",
+                "interval": "40",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 3000"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper",
+                        "label": "Sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "mvm_mannworks_expert1",
+    "map_id": "mvm_mannworks",
+    "title": "Mannslaughter",
+    "difficulty": "Expert",
+    "source": "https://wiki.teamfortress.com/wiki/Mannslaughter_(mission)",
+    "details": [
+      [
+        "Name",
+        "Mannslaughter"
+      ],
+      [
+        "File name",
+        "mvm_mannworks_expert1.pop"
+      ],
+      [
+        "Developer(s)",
+        "Valve"
+      ],
+      [
+        "Map",
+        "Mannworks"
+      ],
+      [
+        "Mission type",
+        "Invasion"
+      ],
+      [
+        "Waves",
+        "5"
+      ],
+      [
+        "Difficulty",
+        "Expert"
+      ],
+      [
+        "Starting credits",
+        "400"
+      ],
+      [
+        "Maximum possible credits",
+        "5350"
+      ],
+      [
+        "Minimum respawn wave time",
+        "7"
+      ],
+      [
+        "Maximum respawn wave time",
+        "Unknown"
+      ],
+      [
+        "Fixed respawn time",
+        "No"
+      ],
+      [
+        "Tour",
+        "Operation Gear Grinder"
+      ],
+      [
+        "Sentry Buster spawn time",
+        "0 seconds"
+      ],
+      [
+        "Sentry Buster respawn time",
+        "30 seconds"
+      ]
+    ],
+    "notes": [],
+    "waves": [
+      {
+        "label": "Wave 1 (900 Credits)",
+        "groups": [
+          {
+            "id": "1",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "5",
+                "max_active": "15",
+                "total": "35",
+                "start_delay": "0",
+                "interval": "18",
+                "credits": "700",
+                "units": [
+                  {
+                    "name": "Demoman (Type 2)",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Heavy steelfist",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "10",
+                "total": "12",
+                "start_delay": "5",
+                "interval": "20",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Hard",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "30",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sydney sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 3000"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper_sydneysleeper",
+                        "label": "Sydney sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "3",
+                "max_active": "",
+                "total": "",
+                "start_delay": "45",
+                "interval": "45",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 2 (900 Credits)",
+        "groups": [
+          {
+            "id": "2A",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "12",
+                "max_active": "16",
+                "total": "48",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Expert",
+                    "notes": [
+                      "Combat au corps à corps",
+                      "Critiques garanties"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "6",
+                "max_active": "8",
+                "total": "24",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur",
+                      "Combat au corps à corps",
+                      "Critiques garanties"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "2B",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 2A"
+            ],
+            "packs": [
+              {
+                "batch": "16",
+                "max_active": "16",
+                "total": "32",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur",
+                      "Combat au corps à corps",
+                      "Critiques garanties"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": true
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Quick-Fix Medic",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "medic",
+                        "label": "Medic",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "6",
+                "max_active": "8",
+                "total": "24",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur",
+                      "Combat au corps à corps",
+                      "Critiques garanties"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": true
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Quick-Fix Medic",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "medic",
+                        "label": "Medic",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "4",
+                "total": "8",
+                "start_delay": "10",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Soldier crit",
+                    "skill": "Normal",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier_crit",
+                        "label": "Soldier crit",
+                        "giant": true,
+                        "crit": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "20",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 2500",
+                      "Équipé du Razorback"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper",
+                        "label": "Sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "30",
+                "interval": "90",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 3 (900 Credits)",
+        "groups": [
+          {
+            "id": "3A",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "4",
+                "total": "6",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Scout giant fast",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "scout_giant_fast",
+                        "label": "Scout giant fast",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "3B",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 3A"
+            ],
+            "packs": [
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "12,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "12,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "16",
+                "total": "20",
+                "start_delay": "15",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "4",
+                "total": "20",
+                "start_delay": "20",
+                "interval": "15",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "4",
+                "total": "6",
+                "start_delay": "20",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Scout giant fast",
+                    "skill": "Easy",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "scout_giant_fast",
+                        "label": "Scout giant fast",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "3C",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 3B"
+            ],
+            "packs": [
+              {
+                "batch": "8",
+                "max_active": "8",
+                "total": "32",
+                "start_delay": "0",
+                "interval": "20",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Heavy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy",
+                        "label": "Heavy",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "20",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 2500",
+                      "Équipé du Razorback"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper",
+                        "label": "Sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "6",
+                "max_active": "10",
+                "total": "",
+                "start_delay": "20",
+                "interval": "15",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Scout",
+                    "skill": "Hard",
+                    "notes": [
+                      "Attend la fin des spawns de 3B",
+                      "Combat au corps à corps"
+                    ],
+                    "icons": [
+                      {
+                        "key": "scout",
+                        "label": "Scout",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 4 (925 Credits)",
+        "groups": [
+          {
+            "id": "4A",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "8",
+                "max_active": "8",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "0",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Heavy deflector",
+                    "skill": "Hard",
+                    "notes": [
+                      "Arrivée côté gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "heavy_deflector",
+                        "label": "Heavy deflector",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "8",
+                "max_active": "8",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "0",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Demoman",
+                    "skill": "Hard",
+                    "notes": [
+                      "Arrivée côté droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "2",
+                "total": "4",
+                "start_delay": "5",
+                "interval": "20",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Expert",
+                    "notes": [
+                      "Tir continu"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "4B",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 4A"
+            ],
+            "packs": [
+              {
+                "batch": "8",
+                "max_active": "8",
+                "total": "24",
+                "start_delay": "15",
+                "interval": "10",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Demoman",
+                    "skill": "Easy",
+                    "notes": [
+                      "Arrivée côté gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "10",
+                "max_active": "12",
+                "total": "30",
+                "start_delay": "15",
+                "interval": "10",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Heavy deflector",
+                    "skill": "Hard",
+                    "notes": [
+                      "Arrivée côté droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "heavy_deflector",
+                        "label": "Heavy deflector",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "4C",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 4B"
+            ],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "3",
+                "total": "6",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Demoman (Type 2)",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "2",
+                "total": "2",
+                "start_delay": "0",
+                "interval": "",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Expert",
+                    "notes": [
+                      "Tir continu"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "8",
+                "max_active": "22",
+                "total": "24",
+                "start_delay": "30",
+                "interval": "20",
+                "credits": "25",
+                "units": [
+                  {
+                    "name": "Demoknight",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoknight",
+                        "label": "Demoknight",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "4D",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 4C"
+            ],
+            "packs": [
+              {
+                "batch": "4",
+                "max_active": "8",
+                "total": "18",
+                "start_delay": "0",
+                "interval": "5",
+                "credits": "100",
+                "notes": [
+                  "Effectif constaté de 20",
+                  "Crédits des 18 premiers robots"
+                ],
+                "units": [
+                  {
+                    "name": "Demoman (Type 2)",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +100 %",
+                      "Débit de soins +400 %"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "10",
+                "max_active": "18",
+                "total": "30",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "25",
+                "units": [
+                  {
+                    "name": "Soldier",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "soldier",
+                        "label": "Soldier",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "3",
+                "max_active": "6",
+                "total": "12",
+                "start_delay": "10",
+                "interval": "15",
+                "credits": "25",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "3",
+                "max_active": "",
+                "total": "",
+                "start_delay": "5",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Wave 5 (925 Credits)",
+        "groups": [
+          {
+            "id": "5A",
+            "support": false,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "4",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "30",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée côté gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "4",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "30",
+                "credits": "200",
+                "units": [
+                  {
+                    "name": "Soldier infinite",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée côté droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "soldier_infinite",
+                        "label": "Soldier infinite",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Über Medic",
+                    "skill": "Normal",
+                    "notes": [
+                      "ÜberCharge à 100 % au spawn",
+                      "Charge d’Über +400 %",
+                      "Débit de soins −90 %",
+                      "Durée de l’Über −3 s"
+                    ],
+                    "icons": [
+                      {
+                        "key": "medic_uber",
+                        "label": "Medic uber",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "5",
+                "max_active": "10",
+                "total": "30",
+                "start_delay": "3",
+                "interval": "20",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Normal",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur",
+                      "Tir continu"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Pyro",
+                    "skill": "Normal",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      },
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "5B",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 5A"
+            ],
+            "packs": [
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "20,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "20,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "5",
+                "max_active": "16",
+                "total": "25",
+                "start_delay": "0",
+                "interval": "10",
+                "credits": "100",
+                "units": [
+                  {
+                    "name": "Heavy deflector",
+                    "skill": "Hard",
+                    "notes": [
+                      "Arrivée côté gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "heavy_deflector",
+                        "label": "Heavy deflector",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "5C",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 5B"
+            ],
+            "packs": [
+              {
+                "batch": "1",
+                "max_active": "6",
+                "total": "8",
+                "start_delay": "0",
+                "interval": "15",
+                "credits": "0",
+                "units": [
+                  {
+                    "name": "Demoman (Type 2)",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoman",
+                        "label": "Demoman",
+                        "giant": true,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "12",
+                "total": "20",
+                "start_delay": "0",
+                "interval": "15",
+                "credits": "0",
+                "units": [
+                  {
+                    "name": "Heavy steelfist",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "heavy_steelfist",
+                        "label": "Heavy steelfist",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "4",
+                "max_active": "10",
+                "total": "30",
+                "start_delay": "5",
+                "interval": "20",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Pyro",
+                    "skill": "Expert",
+                    "notes": [
+                      "Arrivée par le transporteur ou le tunnel inférieur"
+                    ],
+                    "icons": [
+                      {
+                        "key": "pyro",
+                        "label": "Pyro",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "5D",
+            "support": false,
+            "notes": [
+              "Attend la fin des spawns de 5C"
+            ],
+            "packs": [
+              {
+                "batch": "15",
+                "max_active": "18",
+                "total": "45",
+                "start_delay": "0",
+                "interval": "",
+                "credits": "25",
+                "units": [
+                  {
+                    "name": "Demoknight",
+                    "skill": "Hard",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "demoknight",
+                        "label": "Demoknight",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "20,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel gauche"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "",
+                "max_active": "",
+                "total": "1",
+                "start_delay": "",
+                "interval": "",
+                "credits": "50",
+                "units": [
+                  {
+                    "name": "Tank",
+                    "skill": "20,000",
+                    "notes": [
+                      "Entrée du tank par le tunnel droit"
+                    ],
+                    "icons": [
+                      {
+                        "key": "tank",
+                        "label": "Tank",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "Support",
+            "support": true,
+            "notes": [],
+            "packs": [
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "20",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Sydney sniper",
+                    "skill": "Hard",
+                    "notes": [
+                      "Portée visuelle 3000"
+                    ],
+                    "icons": [
+                      {
+                        "key": "sniper_sydneysleeper",
+                        "label": "Sydney sniper",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "batch": "2",
+                "max_active": "",
+                "total": "",
+                "start_delay": "30",
+                "interval": "60",
+                "credits": "",
+                "units": [
+                  {
+                    "name": "Spy",
+                    "skill": "Expert",
+                    "notes": [],
+                    "icons": [
+                      {
+                        "key": "spy",
+                        "label": "Spy",
+                        "giant": false,
+                        "crit": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

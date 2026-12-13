@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -38,10 +39,19 @@ namespace mvm_hud
     int player_class = 0;
     bool alive_invader = false;
     bool giant = false;
+    std::string icon;
+  };
+
+  struct observed_spawn
+  {
+    std::string icon;
+    int count;
   };
 
   wave_snapshot read();
   bool read_robot_spawn(int slot, robot_spawn_sample& sample);
+  // Vue valide jusqu'au prochain appel a paint_spawn_markers.
+  std::span<const observed_spawn> spawn_observations(const wave_snapshot& wave);
   void paint_spawn_markers(const wave_snapshot& wave, bool enabled,
                            std::chrono::steady_clock::time_point now);
 }

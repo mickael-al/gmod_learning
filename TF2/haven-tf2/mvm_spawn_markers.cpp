@@ -20,6 +20,8 @@ namespace
   {
     int user_id = 0;
     int last_counter = -1;
+    int player_class = 0;
+    bool giant = false;
     clock_type::time_point pending_until{};
   };
 
@@ -34,13 +36,67 @@ namespace
   {
     i_net_channel_info* connection = nullptr;
     float connection_age = 0.f;
+    std::string map_id;
+    std::string mission_id;
     int wave = 0;
+    int maximum = 0;
+    int initial_enemies = 0;
+    std::int64_t remaining = 0;
     bool between_waves = false;
     clock_type::time_point next_sample{};
     clock_type::time_point next_sound{};
     std::vector<bot_slot> slots;
+    std::vector<mvm_hud::observed_spawn> observations;
     std::vector<world_marker> markers;
   };
+
+  spawn_tracker tracker;
+
+  i_net_channel_info* local_connection()
+  {
+    auto* engine = g_interfaces.m_engine;
+    if (!engine || !g_interfaces.m_entity_list || !engine->is_in_game())
+    {
+      return nullptr;
+    }
+
+    auto* connection = engine->get_net_channel_info();
+    return connection && connection->IsLoopback() && !connection->IsPlayback() ? connection : nullptr;
+  }
+
+  bool matches_wave(const mvm_hud::wave_snapshot& wave)
+  {
+    return tracker.map_id == wave.map_id && tracker.mission_id == wave.mission_id &&
+           tracker.wave == wave.current && tracker.maximum == wave.maximum &&
+           tracker.initial_enemies == wave.initial_enemies;
+  }
+
+  void clear_markers()
+  {
+    tracker.markers.clear();
+    for (auto& slot : tracker.slots)
+    {
+      slot.pending_until = {};
+    }
+  }
+
+  void add_observation(const std::string& icon)
+  {
+    if (icon.empty())
+    {
+      return;
+    }
+
+    const auto observed = std::ranges::find(tracker.observations, icon, &mvm_hud::observed_spawn::icon);
+    if (observed != tracker.observations.end())
+    {
+      ++observed->count;
+    }
+    else
+    {
+      tracker.observations.push_back({icon, 1});
+    }
+  }
 
   bool project_visible(const vector& point, int width, int height, vector& screen)
   {
@@ -66,13 +122,8 @@ namespace
            (hit.m_fraction >= 1.f || (robot && hit.m_entity == robot));
   }
 
-  void sample_spawns(spawn_tracker& tracker, const vector& camera, int width, int height,
-                     clock_type::time_point now)
+  void sample_spawns(clock_type::time_point now)
   {
-    constexpr std::array<const char*, 10> classes = {
-      "", "Scout", "Sniper", "Soldier", "Demoman", "Medic", "Heavy", "Pyro", "Spy", "Engineer"
-    };
-    bool added_marker = false;
     for (std::size_t index = 1; index < tracker.slots.size(); ++index)
     {
       const auto slot = static_cast<int>(index);
@@ -104,21 +155,40 @@ namespace
         const bool spawned = previous.last_counter >= 0 && sample.alive_invader;
         previous.pending_until = spawned ? now + observation_window : clock_type::time_point{};
         previous.last_counter = sample.counter;
+        if (spawned && !tracker.between_waves && sample.player_class >= 1 && sample.player_class <= 9)
+        {
+          add_observation(sample.icon);
+        }
       }
 
-      if (!sample.alive_invader || now >= previous.pending_until || sample.player_class <= 0 ||
-          sample.player_class >= static_cast<int>(classes.size()) || sample.player_class == spy_class)
+      previous.player_class = sample.alive_invader ? sample.player_class : 0;
+      previous.giant = sample.giant;
+    }
+  }
+
+  void mark_spawns(const vector& camera, int width, int height, clock_type::time_point now)
+  {
+    constexpr std::array<const char*, 10> classes = {
+      "", "Scout", "Sniper", "Soldier", "Demoman", "Medic", "Heavy", "Pyro", "Spy", "Engineer"
+    };
+    bool added_marker = false;
+    for (std::size_t index = 1; index < tracker.slots.size(); ++index)
+    {
+      auto& previous = tracker.slots[index];
+      const int player_class = previous.player_class;
+      if (now >= previous.pending_until || player_class <= 0 ||
+          player_class >= static_cast<int>(classes.size()) || player_class == spy_class)
       {
         continue;
       }
 
-      const auto robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(slot);
+      const auto robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(index));
       if (!robot)
       {
         continue;
       }
 
-      const vector anchor = robot->get_abs_origin() + vector(0.f, 0.f, sample.giant ? 48.f : 34.f);
+      const vector anchor = robot->get_abs_origin() + vector(0.f, 0.f, previous.giant ? 48.f : 34.f);
       vector screen;
       if (!project_visible(anchor, width, height, screen) || !unobstructed(camera, anchor, robot))
       {
@@ -129,7 +199,7 @@ namespace
       marker.position = anchor;
       marker.expires = now + marker_lifetime;
       std::snprintf(marker.name.data(), marker.name.size(), "%s%s",
-                    sample.giant ? "Geant " : "", classes[sample.player_class]);
+                    previous.giant ? "Geant " : "", classes[player_class]);
       tracker.markers.push_back(marker);
       previous.pending_until = {};
       added_marker = true;
@@ -168,23 +238,28 @@ namespace
   }
 }
 
-void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock_type::time_point now)
+std::span<const mvm_hud::observed_spawn> mvm_hud::spawn_observations(const wave_snapshot& wave)
 {
-  static spawn_tracker tracker;
-  auto* engine = g_interfaces.m_engine;
-  if (!enabled || !wave.has_composition || !wave.has_activity || wave.current <= 0 ||
-      !engine || !engine->is_in_game() || !g_interfaces.m_client || !g_interfaces.m_entity_list ||
-      !g_interfaces.m_engine_trace || !g_cl.m_local)
+  if (!wave.has_composition || wave.between_waves || tracker.between_waves ||
+      !matches_wave(wave) || wave.remaining > tracker.remaining)
   {
-    if (tracker.connection)
-    {
-      tracker = {};
-    }
-    return;
+    return {};
   }
 
-  auto* connection = engine->get_net_channel_info();
-  if (!connection || !connection->IsLoopback() || connection->IsPlayback())
+  const auto* connection = local_connection();
+  if (!connection || connection != tracker.connection ||
+      connection->GetTimeConnected() < tracker.connection_age)
+  {
+    return {};
+  }
+
+  return tracker.observations;
+}
+
+void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock_type::time_point now)
+{
+  const auto connection = enabled && wave.has_composition && wave.current > 0 ? local_connection() : nullptr;
+  if (!connection)
   {
     if (tracker.connection)
     {
@@ -194,26 +269,57 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   }
 
   const float connection_age = connection->GetTimeConnected();
-  if (tracker.connection != connection || connection_age < tracker.connection_age)
+  if (tracker.connection != connection || connection_age < tracker.connection_age ||
+      tracker.map_id != wave.map_id || tracker.mission_id != wave.mission_id)
   {
     tracker = {};
     tracker.connection = connection;
+    tracker.map_id = wave.map_id;
+    tracker.mission_id = wave.mission_id;
   }
   tracker.connection_age = connection_age;
 
-  if (wave.current != tracker.wave || (wave.between_waves && !tracker.between_waves))
+  const bool same_wave = matches_wave(wave);
+  const bool remaining_refilled = same_wave && wave.remaining > tracker.remaining;
+  if (!same_wave || (wave.between_waves && !tracker.between_waves) || remaining_refilled)
   {
-    tracker.markers.clear();
-    for (auto& slot : tracker.slots)
+    tracker.observations.clear();
+    clear_markers();
+    if (remaining_refilled && !wave.between_waves)
     {
-      slot.pending_until = {};
+      tracker.slots.clear();
     }
+    tracker.next_sample = now;
   }
   tracker.wave = wave.current;
+  tracker.maximum = wave.maximum;
+  tracker.initial_enemies = wave.initial_enemies;
+  tracker.remaining = wave.remaining;
   tracker.between_waves = wave.between_waves;
 
-  std::erase_if(tracker.markers, [now](const world_marker& marker) { return marker.expires <= now; });
+  auto* engine = g_interfaces.m_engine;
   const bool needs_sample = now >= tracker.next_sample;
+  if (needs_sample)
+  {
+    const int max_clients = engine->get_max_clients();
+    if (max_clients <= 0 || max_clients > 256)
+    {
+      tracker = {};
+      return;
+    }
+
+    tracker.slots.resize(static_cast<std::size_t>(max_clients) + 1);
+    sample_spawns(now);
+    tracker.next_sample = now + sample_period;
+  }
+
+  if (!wave.has_activity || !g_interfaces.m_client || !g_interfaces.m_engine_trace || !g_cl.m_local)
+  {
+    clear_markers();
+    return;
+  }
+
+  std::erase_if(tracker.markers, [now](const world_marker& marker) { return marker.expires <= now; });
   if (!needs_sample && tracker.markers.empty())
   {
     return;
@@ -230,17 +336,8 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
 
   if (needs_sample)
   {
-    const int max_clients = engine->get_max_clients();
-    if (max_clients <= 0 || max_clients > 256)
-    {
-      return;
-    }
-
-    tracker.slots.resize(static_cast<std::size_t>(max_clients) + 1);
-    sample_spawns(tracker, view.m_origin, width, height, now);
-    tracker.next_sample = now + sample_period;
+    mark_spawns(view.m_origin, width, height, now);
   }
-
   for (const auto& marker : tracker.markers)
   {
     draw_marker(marker, view.m_origin, width, height, now);

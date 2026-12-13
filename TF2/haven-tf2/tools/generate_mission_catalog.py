@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Compile extracted MvM mission JSON into a C++ mission catalogue."""
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+import unicodedata
+
+
+DISPLAY_SYMBOLS = str.maketrans({
+    "∞": "illimite",
+    "—": "-",
+    "–": "-",
+    "−": "-",
+    "’": "'",
+    "‘": "'",
+    "“": '"',
+    "”": '"',
+    "…": "...",
+    "×": "x",
+    "≥": ">=",
+    "≤": "<=",
+    "±": "+/-",
+    "\u00a0": " ",
+})
+
+CPP_ESCAPES = {"\\": r"\\", '"': r'\"', "\n": r"\n", "\r": r"\r", "\t": r"\t"}
+PACK_FIELDS = ("batch", "max_active", "total", "start_delay", "interval", "credits")
+PACK_LABELS = {
+    "batch": "Par lot",
+    "max_active": "Actifs max",
+    "total": "Total",
+    "start_delay": "Delai initial",
+    "interval": "Intervalle",
+    "credits": "Credits",
+}
+IDENTIFIER = re.compile(r"mvm_[a-z0-9_]+\Z")
+
+
+def cpp_string(value):
+    normalized = unicodedata.normalize("NFKD", value.translate(DISPLAY_SYMBOLS))
+    plain = "".join(char for char in normalized if not unicodedata.combining(char))
+    # Keep an explicit escape for any symbol with no ASCII display equivalent.
+    plain = plain.encode("ascii", "backslashreplace").decode("ascii")
+    escaped = []
+    for char in plain:
+        if char in CPP_ESCAPES:
+            escaped.append(CPP_ESCAPES[char])
+        elif ord(char) < 32 or ord(char) == 127:
+            escaped.append(f"\\{ord(char):03o}")
+        else:
+            escaped.append(char)
+    return '"' + "".join(escaped) + '"'
+
+
+def record(fields):
+    return "{" + ", ".join(fields) + "}"
+
+
+def strings(values):
+    return record(cpp_string(value) for value in values)
+
+
+def flag(value):
+    return "true" if value else "false"
+
+
+def render_icon(icon):
+    return record((
+        cpp_string(icon["key"]),
+        cpp_string(icon["label"]),
+        flag(icon.get("giant", False)),
+        flag(icon.get("crit", False)),
+    ))
+
+
+def render_unit(unit):
+    return record((
+        cpp_string(unit["name"]),
+        cpp_string(unit["skill"]),
+        record(render_icon(icon) for icon in unit["icons"]),
+        strings(unit.get("notes", [])),
+    ))
+
+
+def pack_notes(pack):
+    columns = pack.get("column_notes", {})
+    cell_notes = {note for notes in columns.values() for note in notes}
+    for field in PACK_FIELDS:
+        for note in columns.get(field, []):
+            yield f"{note} ({PACK_LABELS[field]})"
+    for note in pack.get("notes", []):
+        if note not in cell_notes:
+            yield note
+
+
+def render_pack(pack):
+    fields = [cpp_string(pack[field]) for field in PACK_FIELDS]
+    fields.append(record(render_unit(unit) for unit in pack["units"]))
+    fields.append(strings(pack_notes(pack)))
+    return record(fields)
+
+
+def render_wave(wave):
+    yield f'            {{{cpp_string(wave["label"])}, {{'
+    for group in wave["groups"]:
+        yield f'                {{{cpp_string(group["id"])}, {flag(group["support"])}, {{'
+        for pack in group["packs"]:
+            yield f"                    {render_pack(pack)},"
+        yield f'                }}, {strings(group.get("notes", []))}}},'
+    yield "            }},"
+
+
+def render_mission(mission):
+    yield "    {"
+    identity = ("map_id", "key", "title", "difficulty", "source")
+    yield "        " + ", ".join(cpp_string(mission[field]) for field in identity) + ","
+    yield "        {"
+    for name, value in mission.get("details", []):
+        yield f"            {strings((name, value))},"
+    yield "        },"
+    yield "        {"
+    for note in mission.get("notes", []):
+        yield f'            {strings((note["section"], note["text"]))},'
+    yield "        },"
+    yield "        {"
+    for wave in mission["waves"]:
+        yield from render_wave(wave)
+    yield "        },"
+    yield "    },"
+
+
+def load_missions(paths):
+    by_map = defaultdict(list)
+    seen = set()
+    for path in paths:
+        missions = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(missions, list):
+            raise ValueError(f"{path}: expected an array of missions")
+        for mission in missions:
+            key = mission["key"]
+            map_id = mission["map_id"]
+            if not IDENTIFIER.fullmatch(key) or not IDENTIFIER.fullmatch(map_id):
+                raise ValueError(f"{path}: invalid map ({map_id!r}) or mission ({key!r})")
+            if key in seen:
+                raise ValueError(f"{path}: repeated mission {key}")
+            if not mission["waves"] or any(not wave["groups"] for wave in mission["waves"]):
+                raise ValueError(f"{path}: empty wave schedule for {key}")
+            seen.add(key)
+            by_map[map_id].append(mission)
+    if not seen:
+        raise ValueError("the mission catalogue is empty")
+    return by_map, len(seen)
+
+
+def build_catalogue(by_map):
+    yield "// Generated by generate_mission_catalog.py from the Official TF2 Wiki mission tables."
+    yield ""
+    for map_id, missions in sorted(by_map.items()):
+        yield f"constexpr wiki_mission {map_id}_missions[] = {{"
+        for mission in sorted(missions, key=lambda mission: mission["key"]):
+            yield from render_mission(mission)
+        yield "};"
+        yield ""
+    yield "constexpr std::span<const wiki_mission> mission_maps[] = {"
+    for map_id in sorted(by_map):
+        yield f"    {map_id}_missions,"
+    yield "};"
+    yield ""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", nargs="+", type=Path, help="Mission JSON arrays")
+    parser.add_argument("-o", "--output", required=True, type=Path, help="Generated C++ include")
+    parser.add_argument("--expected-count", type=int, help="Require a complete catalogue of this size")
+    args = parser.parse_args()
+
+    try:
+        by_map, count = load_missions(args.inputs)
+        if args.expected_count is not None and count != args.expected_count:
+            raise ValueError(f"expected {args.expected_count} missions, found {count}")
+        text = "\n".join(build_catalogue(by_map))
+        with args.output.open("w", encoding="ascii", newline="\n") as output:
+            output.write(text)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"{error}\n")
+
+    print(f"{count} missions, {len(by_map)} maps -> {args.output}")
+
+
+if __name__ == "__main__":
+    main()

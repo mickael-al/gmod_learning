@@ -378,8 +378,20 @@ bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample)
     }
 
     read_flag(resource, find_property(table, "m_bIsMiniBoss"), result.giant);
+
+    const auto* icon = find_property(*class_table, "m_iszClassIcon");
+    if (icon && icon->m_recv_type == dpt_string && icon->m_offset >= 0 &&
+        icon->m_string_buffer_size > 0 && icon->m_string_buffer_size <= MAX_PATH)
+    {
+      const auto* name = resource + player_class->m_offset + icon->m_offset;
+      const auto* end = static_cast<const char*>(std::memchr(name, '\0', icon->m_string_buffer_size));
+      if (end)
+      {
+        result.icon.assign(name, end);
+      }
+    }
   }
 
-  sample = result;
+  sample = std::move(result);
   return true;
 }
