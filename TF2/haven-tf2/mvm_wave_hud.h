@@ -1,6 +1,7 @@
 #ifndef GMOD_LEARNING_MVM_WAVE_HUD_H
 #define GMOD_LEARNING_MVM_WAVE_HUD_H
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -28,7 +29,18 @@ namespace mvm_hud
     std::vector<std::string> active_icons;
   };
 
+  struct robot_spawn_sample
+  {
+    int counter = 0;
+    int player_class = 0;
+    bool alive_invader = false;
+    bool giant = false;
+  };
+
   wave_snapshot read();
+  bool read_robot_spawn(int slot, robot_spawn_sample& sample);
+  void paint_spawn_markers(const wave_snapshot& wave, bool enabled,
+                           std::chrono::steady_clock::time_point now);
 }
 
 #endif // !GMOD_LEARNING_MVM_WAVE_HUD_H

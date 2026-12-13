@@ -33,7 +33,7 @@ namespace
     "m_iszMannVsMachineWaveClassNames2", "m_bMannVsMachineWaveClassActive2"
   };
 
-  const recv_prop* find_hud_property(const recv_table& table, const char* name)
+  const recv_prop* find_property(const recv_table& table, const char* name)
   {
     if (!table.m_props)
     {
@@ -87,12 +87,34 @@ namespace
     return property->m_data_table;
   }
 
+  const recv_prop* find_base_property(const recv_table& table, const char* name, int& offset)
+  {
+    const recv_table* current = &table;
+    offset = 0;
+    for (int depth = 0; current && depth < 12; ++depth)
+    {
+      if (const auto* property = find_property(*current, name))
+      {
+        return property;
+      }
+
+      const auto* base = find_property(*current, "baseclass");
+      current = array_table(base);
+      if (current)
+      {
+        offset += base->m_offset;
+      }
+    }
+
+    return nullptr;
+  }
+
   bool read_bank(mvm_hud::wave_snapshot& wave, const char* resource, const recv_table& table,
                  const bank_fields& fields, bool required)
   {
-    const auto* counts = find_hud_property(table, fields.counts);
-    const auto* flags = find_hud_property(table, fields.flags);
-    const auto* icons = find_hud_property(table, fields.icons);
+    const auto* counts = find_property(table, fields.counts);
+    const auto* flags = find_property(table, fields.flags);
+    const auto* icons = find_property(table, fields.icons);
     if (!required && !counts && !flags && !icons)
     {
       return true;
@@ -117,7 +139,7 @@ namespace
       return false;
     }
 
-    const auto* activity = find_hud_property(table, fields.activity);
+    const auto* activity = find_property(table, fields.activity);
     const auto* activity_table = array_table(activity);
     const bool has_bank_activity = activity_table && activity_table->m_props &&
                                    activity_table->m_num_of_props == slots;
@@ -176,15 +198,15 @@ namespace
   mvm_hud::wave_snapshot read_resource(const char* resource, const recv_table& table)
   {
     mvm_hud::wave_snapshot wave;
-    if (!read_integer(resource, find_hud_property(table, "m_nMannVsMachineWaveCount"), wave.current) ||
+    if (!read_integer(resource, find_property(table, "m_nMannVsMachineWaveCount"), wave.current) ||
         wave.current <= 0)
     {
       return {};
     }
 
-    read_integer(resource, find_hud_property(table, "m_nMannVsMachineMaxWaveCount"), wave.maximum);
-    read_integer(resource, find_hud_property(table, "m_nMannVsMachineWaveEnemyCount"), wave.initial_enemies);
-    wave.has_activity = read_flag(resource, find_hud_property(table, "m_bMannVsMachineBetweenWaves"),
+    read_integer(resource, find_property(table, "m_nMannVsMachineMaxWaveCount"), wave.maximum);
+    read_integer(resource, find_property(table, "m_nMannVsMachineWaveEnemyCount"), wave.initial_enemies);
+    wave.has_activity = read_flag(resource, find_property(table, "m_bMannVsMachineBetweenWaves"),
                                   wave.between_waves);
     wave.has_composition = read_bank(wave, resource, table, first_bank, true) &&
                            read_bank(wave, resource, table, second_bank, false);
@@ -237,4 +259,73 @@ mvm_hud::wave_snapshot mvm_hud::read()
   }
 
   return {};
+}
+
+bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample)
+{
+  auto* entities = g_interfaces.m_entity_list;
+  if (!entities)
+  {
+    return false;
+  }
+
+  auto* entry = entities->get_client_networkable(slot);
+  if (!entry || entry->is_dormant())
+  {
+    return false;
+  }
+
+  const auto* type = entry->get_client_class();
+  if (!type || !type->m_network_name || !type->m_recv_table ||
+      std::strcmp(type->m_network_name, "CTFPlayer") != 0)
+  {
+    return false;
+  }
+
+  const auto* resource = static_cast<const char*>(entry->get_data_table_base_ptr());
+  if (!resource)
+  {
+    return false;
+  }
+
+  const auto& table = *type->m_recv_table;
+  bool robot = false;
+  robot_spawn_sample result;
+  if (!read_flag(resource, find_property(table, "m_bIsABot"), robot) || !robot ||
+      !read_integer(resource, find_property(table, "m_iSpawnCounter"), result.counter) ||
+      result.counter < 0 || result.counter > 1)
+  {
+    return false;
+  }
+
+  int team_offset = 0;
+  int life_offset = 0;
+  const auto* team_property = find_base_property(table, "m_iTeamNum", team_offset);
+  const auto* life_property = find_base_property(table, "m_lifeState", life_offset);
+  int team = 0;
+  std::uint8_t life = 0;
+  if (!read_integer(resource + team_offset, team_property, team) ||
+      !read_integer(resource + life_offset, life_property, life))
+  {
+    return false;
+  }
+
+  constexpr int invader_team = 3;
+  result.alive_invader = team == invader_team && life == life_alive;
+  if (result.alive_invader)
+  {
+    const auto* player_class = find_property(table, "m_PlayerClass");
+    const auto* class_table = array_table(player_class);
+    if (!class_table ||
+        !read_integer(resource + player_class->m_offset, find_property(*class_table, "m_iClass"),
+                      result.player_class))
+    {
+      return false;
+    }
+
+    read_flag(resource, find_property(table, "m_bIsMiniBoss"), result.giant);
+  }
+
+  sample = result;
+  return true;
 }

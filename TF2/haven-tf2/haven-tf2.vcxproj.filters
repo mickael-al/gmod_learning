@@ -292,6 +292,9 @@
     <ClCompile Include="mvm_wave_hud.cpp">
       <Filter>ui</Filter>
     </ClCompile>
+    <ClCompile Include="mvm_spawn_markers.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="ui.cpp">
       <Filter>ui</Filter>
     </ClCompile>

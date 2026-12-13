@@ -286,6 +286,7 @@ void c_ui::on_paint() {
       panel = {};
     }
     next_wave_read = now;
+    mvm_hud::paint_spawn_markers(panel.wave, false, now);
     return;
   }
 
@@ -294,6 +295,8 @@ void c_ui::on_paint() {
     panel.update(now);
     next_wave_read = now + std::chrono::milliseconds(250);
   }
+
+  mvm_hud::paint_spawn_markers(panel.wave, this->m_open, now);
 
   auto& window = *this->m_windows.front();
   const int alpha = static_cast<int>(255.f * this->m_fade);
