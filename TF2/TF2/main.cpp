@@ -2,11 +2,18 @@
 
 DWORD WINAPI init(LPVOID lpparam)
 {
-	MessageBoxW(nullptr, L"Je suis entré dans init()", L"Debug TF2", MB_OK);
-	if (s::ready_to_blast()) {
-		MessageBoxW(nullptr, L"Client", L"Debug TF2", MB_OK);
+	MessageBoxW(nullptr, L"[01] Je suis entré dans init()", L"Debug TF2", MB_OK);
+	if (s::ready_to_blast())
+	{
+		MessageBoxW(nullptr, L"[02] Client prêt", L"Debug TF2", MB_OK);
 		s::setup_interfaces();
+		MessageBoxW(nullptr, L"[03] Configuration des interfaces terminée", L"Debug TF2", MB_OK);
 		s::setup_hooks();
+		MessageBoxW(nullptr, L"[04] Initialisation terminée", L"Debug TF2", MB_OK);
+	}
+	else
+	{
+		MessageBoxW(nullptr, L"[E01] Le client n’est pas prêt", L"Debug TF2", MB_OK);
 	}
 
 	return TRUE;
