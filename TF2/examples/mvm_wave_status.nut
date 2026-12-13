@@ -16,13 +16,67 @@ if (currentWave <= 0)
     return;
 }
 
+local betweenWaves = NetProps.GetPropBool(objective, "m_bMannVsMachineBetweenWaves");
+local invaderTeam = 3;
+local liveRobots = 0;
+local liveTanks = 0;
+local liveByIcon = {};
+local liveWithoutIcon = 0;
+
+local function recordLiveIcon(entity, propertyName)
+{
+    if (betweenWaves)
+    {
+        return;
+    }
+
+    local icon = NetProps.GetPropString(entity, propertyName);
+    if (icon == "")
+    {
+        ++liveWithoutIcon;
+        return;
+    }
+
+    liveByIcon[icon] <- (icon in liveByIcon) ? liveByIcon[icon] + 1 : 1;
+}
+
+local maxClients = MaxClients();
+for (local slot = 1; slot <= maxClients; ++slot)
+{
+    local player = PlayerInstanceFromIndex(slot);
+    if (player != null && player.GetTeam() == invaderTeam && player.IsFakeClient() && player.IsAlive())
+    {
+        ++liveRobots;
+        recordLiveIcon(player, "SendTable.m_PlayerClass.m_iszClassIcon");
+    }
+}
+
+for (local tank = Entities.FindByClassname(null, "tank_boss"); tank != null;
+     tank = Entities.FindByClassname(tank, "tank_boss"))
+{
+    if (tank.IsAlive())
+    {
+        ++liveTanks;
+        recordLiveIcon(tank, "SendTable.m_iszClassIcon");
+    }
+}
+
 local maxWaves = NetProps.GetPropInt(objective, "m_nMannVsMachineMaxWaveCount");
+local waveText = currentWave.tostring();
+if (maxWaves > 0)
+{
+    waveText += " / " + maxWaves.tostring();
+}
+
+printl(format("[MvM] Vague %s | Robots vivants : %d | Tanks vivants : %d", waveText, liveRobots, liveTanks));
+
 local normalOrMiniboss = (1 << 0) | (1 << 3);
 local supportOrMission = (1 << 1) | (1 << 2);
 local remainingEnemies = 0;
-local remainingStandardTanks = 0;
+local remainingByIcon = {};
+local auxiliaryIcons = {};
+local waveIcons = [];
 
-// Valve expose les classes de la vague dans deux groupes de tableaux.
 foreach (suffix in ["", "2"])
 {
     // Le cache NetProps concatene le nom et l'indice sans separateur.
@@ -40,38 +94,64 @@ foreach (suffix in ["", "2"])
 
     for (local slot = 0; slot < classCount; ++slot)
     {
-        local remainingForClass = NetProps.GetPropIntArray(objective, countsProperty, slot);
-        if (remainingForClass <= 0)
+        local icon = NetProps.GetPropStringArray(objective, namesProperty, slot);
+        if (icon == "")
         {
             continue;
         }
 
         local classFlags = NetProps.GetPropIntArray(objective, flagsProperty, slot);
-        if ((classFlags & supportOrMission) != 0 || (classFlags & normalOrMiniboss) == 0)
+        if ((classFlags & supportOrMission) != 0)
         {
+            auxiliaryIcons[icon] <- true;
             continue;
         }
 
-        local classIcon = NetProps.GetPropStringArray(objective, namesProperty, slot);
-        if (classIcon == "")
+        local count = NetProps.GetPropIntArray(objective, countsProperty, slot);
+        if (count > 0 && (classFlags & normalOrMiniboss) != 0)
         {
-            continue;
-        }
+            if (!(icon in remainingByIcon))
+            {
+                waveIcons.append(icon);
+                remainingByIcon[icon] <- 0;
+            }
 
-        remainingEnemies += remainingForClass;
-        // Une mission personnalisee peut donner une autre icone a ses tanks.
-        if (classIcon == "tank")
-        {
-            remainingStandardTanks += remainingForClass;
+            remainingByIcon[icon] += count;
+            remainingEnemies += count;
         }
     }
 }
 
-local waveText = currentWave.tostring();
-if (maxWaves > 0)
+printl(format("[MvM] Ennemis restants (HUD) : %d", remainingEnemies));
+printl("[MvM] Ennemis principaux encore a apparaitre, par type :");
+
+local hasPendingEnemies = false;
+foreach (icon in waveIcons)
 {
-    waveText += " / " + maxWaves.tostring();
+    local remaining = remainingByIcon[icon];
+    local matchingLive = (icon in liveByIcon) ? liveByIcon[icon] : 0;
+    local minimum = remaining - matchingLive - liveWithoutIcon;
+    // Une icone partagee rend incertaine la part des vivants qui releve du soutien ou des missions.
+    local maximum = (icon in auxiliaryIcons) ? remaining : remaining - matchingLive;
+    minimum = (minimum > 0) ? minimum : 0;
+    maximum = (maximum > 0) ? maximum : 0;
+    if (maximum == 0)
+    {
+        continue;
+    }
+
+    hasPendingEnemies = true;
+    if (minimum == maximum)
+    {
+        printl(format("  %d x %s", maximum, icon));
+    }
+    else
+    {
+        printl(format("  %d a %d x %s (estimation)", minimum, maximum, icon));
+    }
 }
 
-printl(format("[MvM] Vague %s | Ennemis HUD : %d | Robots (hors icone tank) : %d | Tanks standard : %d",
-    waveText, remainingEnemies, remainingEnemies - remainingStandardTanks, remainingStandardTanks));
+if (!hasPendingEnemies)
+{
+    printl("  Aucun.");
+}
