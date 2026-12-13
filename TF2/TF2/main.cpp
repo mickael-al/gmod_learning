@@ -1,25 +1,10 @@
-﻿/*
-⠀⠰⡿⠿⠛⠛⠻⠿⣷
-⠀⠀⠀⠀⠀⠀⣀⣄⡀⠀⠀⠀⠀⢀⣀⣀⣤⣄⣀⡀
-⠀⠀⠀⠀⠀⢸⣿⣿⣷⠀⠀⠀⠀⠛⠛⣿⣿⣿⡛⠿⠷
-⠀⠀⠀⠀⠀⠘⠿⠿⠋⠀⠀⠀⠀⠀⠀⣿⣿⣿⠇
-⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⠁
-⠀⠀⠀⠀⣿⣷⣄⠀⢶⣶⣷⣶⣶⣤⣀
-⠀⠀⠀⠀⣿⣿⣿⠀⠀⠀⠀⠀⠈⠙⠻⠗
-⠀⠀⠀⣰⣿⣿⣿⠀⠀⠀⠀⢀⣀⣠⣤⣴⣶⡄
-⠀⣠⣾⣿⣿⣿⣥⣶⣶⣿⣿⣿⣿⣿⠿⠿⠛⠃
-⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡄
-⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡁
-⠈⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠁
-⠀⠀⠛⢿⣿⣿⣿⣿⣿⣿⡿⠟
-⠀⠀⠀⠀⠀⠉⠉⠉
-*/
-#include "main.h"
+﻿#include "main.h"
 
 DWORD WINAPI init(LPVOID lpparam)
 {
-
+	MessageBoxW(nullptr, L"Je suis entré dans init()", L"Debug TF2", MB_OK);
 	if (s::ready_to_blast()) {
+		MessageBoxW(nullptr, L"Client", L"Debug TF2", MB_OK);
 		s::setup_interfaces();
 		s::setup_hooks();
 	}
