@@ -25,9 +25,11 @@ local remainingStandardTanks = 0;
 // Valve expose les classes de la vague dans deux groupes de tableaux.
 foreach (suffix in ["", "2"])
 {
-    local countsProperty = "m_nMannVsMachineWaveClassCounts" + suffix;
-    local flagsProperty = "m_nMannVsMachineWaveClassFlags" + suffix;
-    local namesProperty = "m_iszMannVsMachineWaveClassNames" + suffix;
+    // Le cache NetProps concatene le nom et l'indice sans separateur.
+    local propertySource = (suffix == "") ? "DataMap." : "SendTable.";
+    local countsProperty = propertySource + "m_nMannVsMachineWaveClassCounts" + suffix;
+    local flagsProperty = propertySource + "m_nMannVsMachineWaveClassFlags" + suffix;
+    local namesProperty = propertySource + "m_iszMannVsMachineWaveClassNames" + suffix;
     local classCount = NetProps.GetPropArraySize(objective, countsProperty);
     if (classCount <= 0 || NetProps.GetPropArraySize(objective, flagsProperty) != classCount ||
         NetProps.GetPropArraySize(objective, namesProperty) != classCount)
