@@ -155,7 +155,8 @@ namespace
         const bool spawned = previous.last_counter >= 0 && sample.alive_invader;
         previous.pending_until = spawned ? now + observation_window : clock_type::time_point{};
         previous.last_counter = sample.counter;
-        if (spawned && !tracker.between_waves && sample.player_class >= 1 && sample.player_class <= 9)
+        // Le HUD peut encore indiquer la preparation au premier spawn de la vague.
+        if (spawned && sample.player_class >= 1 && sample.player_class <= 9)
         {
           add_observation(sample.icon);
         }
@@ -240,7 +241,7 @@ namespace
 
 std::span<const mvm_hud::observed_spawn> mvm_hud::spawn_observations(const wave_snapshot& wave)
 {
-  if (!wave.has_composition || wave.between_waves || tracker.between_waves ||
+  if (!wave.has_composition || wave.between_waves ||
       !matches_wave(wave) || wave.remaining > tracker.remaining)
   {
     return {};
@@ -258,7 +259,7 @@ std::span<const mvm_hud::observed_spawn> mvm_hud::spawn_observations(const wave_
 
 void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock_type::time_point now)
 {
-  const auto connection = enabled && wave.has_composition && wave.current > 0 ? local_connection() : nullptr;
+  const auto connection = wave.has_composition && wave.current > 0 ? local_connection() : nullptr;
   if (!connection)
   {
     if (tracker.connection)
@@ -313,7 +314,7 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
     tracker.next_sample = now + sample_period;
   }
 
-  if (!wave.has_activity || !g_interfaces.m_client || !g_interfaces.m_engine_trace || !g_cl.m_local)
+  if (!enabled || !wave.has_activity || !g_interfaces.m_client || !g_interfaces.m_engine_trace || !g_cl.m_local)
   {
     clear_markers();
     return;

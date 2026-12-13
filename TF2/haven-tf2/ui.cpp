@@ -543,7 +543,7 @@ void c_ui::on_paint() {
   {
     details.open = false;
   }
-  if (this->m_windows.empty() || this->m_fade == 0.f)
+  if (this->m_windows.empty())
   {
     if (panel.wave.current > 0)
     {
@@ -567,6 +567,11 @@ void c_ui::on_paint() {
   }
 
   mvm_hud::paint_spawn_markers(panel.wave, this->m_open, now);
+
+  if (this->m_fade == 0.f)
+  {
+    return;
+  }
 
   auto& window = *this->m_windows.front();
   const int alpha = static_cast<int>(255.f * this->m_fade);
