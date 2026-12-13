@@ -3,7 +3,6 @@
 
 #include <stdbool.h>
 #include <stddef.h> /* size_t */
-#include <link.h>   /* link_map */
 #include "sdk.h"
 
 #define ERR(...)                                  \
