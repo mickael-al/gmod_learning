@@ -292,6 +292,9 @@
     <ClCompile Include="mvm_wave_hud.cpp">
       <Filter>ui</Filter>
     </ClCompile>
+    <ClCompile Include="mvm_mission_schedule.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="mvm_spawn_markers.cpp">
       <Filter>ui</Filter>
     </ClCompile>
@@ -527,6 +530,12 @@
       <Filter>sdk\input</Filter>
     </ClInclude>
     <ClInclude Include="mvm_wave_hud.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="mvm_mission_schedule.h">
+      <Filter>ui</Filter>
+    </ClInclude>
+    <ClInclude Include="mvm_mission_schedule_data.inc">
       <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="ui.h">

@@ -3,7 +3,9 @@
 #include "mvm_wave_hud.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
+#include <string_view>
 #include <utility>
 
 namespace
@@ -75,6 +77,42 @@ namespace
 
     result = value != 0;
     return true;
+  }
+
+  std::string read_identifier(std::string_view path, std::string_view extension)
+  {
+    const auto separator = path.find_last_of("/\\");
+    if (separator != std::string_view::npos)
+    {
+      path.remove_prefix(separator + 1);
+    }
+
+    std::string id(path);
+    std::ranges::transform(id, id.begin(), [](unsigned char ch)
+    {
+      return static_cast<char>(std::tolower(ch));
+    });
+    if (id.ends_with(extension))
+    {
+      id.resize(id.size() - extension.size());
+    }
+
+    return id;
+  }
+
+  std::string read_mission_id(const char* resource, const recv_table& table)
+  {
+    // Le champ repere la mission chargee, il ne sert pas a ouvrir son fichier.
+    const auto* property = find_property(table, "m_iszMvMPopfileName");
+    if (!property || property->m_recv_type != dpt_string || property->m_offset < 0 ||
+        property->m_string_buffer_size <= 0 || property->m_string_buffer_size > MAX_PATH)
+    {
+      return {};
+    }
+
+    const char* path = resource + property->m_offset;
+    const auto* end = static_cast<const char*>(std::memchr(path, '\0', property->m_string_buffer_size));
+    return end ? read_identifier(std::string_view(path, end), ".pop") : std::string{};
   }
 
   const recv_table* array_table(const recv_prop* property)
@@ -178,6 +216,12 @@ namespace
         }
       }
 
+      if ((category & (support_flag | mission_flag)) &&
+          std::ranges::find(wave.support_icons, name) == wave.support_icons.end())
+      {
+        wave.support_icons.push_back(name);
+      }
+
       if ((category & support_flag) || ((category & mission_flag) && count > 0))
       {
         if (std::find(wave.support.begin(), wave.support.end(), name) == wave.support.end())
@@ -204,6 +248,7 @@ namespace
       return {};
     }
 
+    wave.mission_id = read_mission_id(resource, table);
     read_integer(resource, find_property(table, "m_nMannVsMachineMaxWaveCount"), wave.maximum);
     read_integer(resource, find_property(table, "m_nMannVsMachineWaveEnemyCount"), wave.initial_enemies);
     wave.has_activity = read_flag(resource, find_property(table, "m_bMannVsMachineBetweenWaves"),
@@ -214,6 +259,7 @@ namespace
     {
       wave.enemies.clear();
       wave.support.clear();
+      wave.support_icons.clear();
       wave.remaining = 0;
       wave.has_activity = false;
     }
@@ -254,7 +300,15 @@ mvm_hud::wave_snapshot mvm_hud::read()
     const auto* resource = static_cast<const char*>(entry->get_data_table_base_ptr());
     if (resource)
     {
-      return read_resource(resource, *type->m_recv_table);
+      auto wave = read_resource(resource, *type->m_recv_table);
+      if (wave.current > 0)
+      {
+        if (const char* level = engine->get_level_name())
+        {
+          wave.map_id = read_identifier(level, ".bsp");
+        }
+      }
+      return wave;
     }
   }
 

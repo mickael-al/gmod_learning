@@ -24,8 +24,11 @@ namespace mvm_hud
     bool has_composition = false;
     bool has_activity = false;
     bool between_waves = false;
+    std::string map_id;
+    std::string mission_id;
     std::vector<enemy_row> enemies;
     std::vector<std::string> support;
+    std::vector<std::string> support_icons;
     std::vector<std::string> active_icons;
   };
 

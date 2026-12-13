@@ -1,5 +1,6 @@
 #include "sdk.h"
 #include "mvm_wave_hud.h"
+#include "mvm_mission_schedule.h"
 
 #include <algorithm>
 #include <array>
@@ -54,15 +55,19 @@ struct spawn_signal
 struct mvm_panel_state
 {
   mvm_hud::wave_snapshot wave;
+  mvm_hud::mission_schedule schedule;
   std::vector<spawn_signal> seen;
   std::array<std::vector<std::size_t>, mvm_group_count> groups;
 
   void update(std::chrono::steady_clock::time_point now)
   {
     auto next = mvm_hud::read();
-    const bool same_wave = wave.has_activity && next.has_activity &&
-                           wave.current == next.current && wave.maximum == next.maximum &&
-                           wave.initial_enemies == next.initial_enemies && next.remaining <= wave.remaining;
+    const bool same_round = wave.has_composition && next.has_composition &&
+                            wave.map_id == next.map_id && wave.mission_id == next.mission_id &&
+                            wave.current == next.current && wave.maximum == next.maximum &&
+                            wave.initial_enemies == next.initial_enemies && next.remaining <= wave.remaining;
+    const bool same_wave = same_round && wave.has_activity && next.has_activity;
+    schedule.update(next, same_round);
     if (!same_wave || next.between_waves)
     {
       seen.clear();
@@ -143,7 +148,11 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   auto& area = window.m_area;
   constexpr float row_height = 17.f;
   const float enemy_height = row_height * (std::max)(enemy_rows, 1);
-  area.m_h = 63.f + enemy_height + (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
+  const auto& schedule = panel.schedule;
+  const int plan_columns = schedule.next_robots.size() > 3 ? 2 : 1;
+  const int plan_rows = schedule.title.empty() ? 0 : 2 + grid_rows(schedule.next_robots.size(), plan_columns);
+  const float plan_height = row_height * plan_rows + (plan_rows > 0 ? 4.f : 0.f);
+  area.m_h = 63.f + plan_height + enemy_height + (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
   window.paint();
 
   const float x = area.m_x + 12.f;
@@ -176,7 +185,47 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
     }
   }
 
-  const float enemy_y = area.m_y + 59.f;
+  const float plan_y = area.m_y + 59.f;
+  if (plan_rows > 0)
+  {
+    const std::string mission = std::string(schedule.title) + " - " + std::string(schedule.difficulty);
+    draw.text(draw.fonts.main, {x, plan_y}, mission.c_str(), muted, text_align_left);
+
+    std::string status;
+    if (wave.between_waves && !schedule.next_group.empty())
+    {
+      status = "Premiere sous-vague " + std::string(schedule.next_group);
+    }
+    else if (schedule.current_group.empty())
+    {
+      status = "Sous-vague indeterminee";
+    }
+    else if (schedule.next_group.empty())
+    {
+      status = "Estimee " + std::string(schedule.current_group) + " - fin du planning";
+    }
+    else if (schedule.next_wave > wave.current)
+    {
+      status = "Estimee " + std::string(schedule.current_group) + " -> vague " + std::to_string(schedule.next_wave);
+    }
+    else
+    {
+      status = "Estimee " + std::string(schedule.current_group) + " -> prevue " + std::string(schedule.next_group);
+    }
+    draw.text(draw.fonts.main, {x, plan_y + row_height}, status.c_str(), arrival, text_align_left);
+
+    for (std::size_t index = 0; index < schedule.next_robots.size(); ++index)
+    {
+      char label[80];
+      std::snprintf(label, sizeof(label), "%.*s", plan_columns == 2 ? 22 : 42,
+                    schedule.next_robots[index].c_str());
+      draw.text(draw.fonts.main, {x + static_cast<float>(index % plan_columns) * width / plan_columns,
+                                plan_y + (2.f + static_cast<float>(index / plan_columns)) * row_height},
+                label, foreground, text_align_left);
+    }
+  }
+
+  const float enemy_y = plan_y + plan_height;
   if (!wave.has_composition || wave.enemies.empty())
   {
     draw.text(draw.fonts.main, {x, enemy_y},
