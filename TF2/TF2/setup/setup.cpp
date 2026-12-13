@@ -79,16 +79,30 @@ namespace s
 
 	void setup_interfaces()
 	{
+		MessageBoxW(nullptr, L"[I01] Entree dans setup_interfaces()", L"Debug TF2", MB_OK);
 
 		create_interface_fn client	= reinterpret_cast<create_interface_fn>(GetProcAddress(GetModuleHandleA("client.dll"), "CreateInterface"));
 		create_interface_fn engine	= reinterpret_cast<create_interface_fn>(GetProcAddress(GetModuleHandleA("engine.dll"), "CreateInterface"));
 		create_interface_fn vgui	= reinterpret_cast<create_interface_fn>(GetProcAddress(GetModuleHandleA("vgui2.dll"), "CreateInterface"));
 		create_interface_fn mat		= reinterpret_cast<create_interface_fn>(GetProcAddress(GetModuleHandleA("vguimatsurface.dll"), "CreateInterface"));
 
+		const std::wstring factoryStatus = std::wstring(L"[I02] Disponibilite des fonctions CreateInterface")
+			+ L"\nClient : " + (client ? L"OK" : L"absente")
+			+ L"\nMoteur : " + (engine ? L"OK" : L"absente")
+			+ L"\nVGUI : " + (vgui ? L"OK" : L"absente")
+			+ L"\nSurface : " + (mat ? L"OK" : L"absente");
+		MessageBoxW(nullptr, factoryStatus.c_str(), L"Debug TF2", MB_OK);
+
 		// client
 		i::client		= static_cast<ibaseclientdll*>(client("VClient017", nullptr));
 		i::entitylist	= static_cast<icliententitylist*>(client("VClientEntityList003", nullptr));
+		const std::wstring clientStatus = std::wstring(L"[I03] Interfaces client")
+			+ L"\nClient : " + (i::client ? L"OK" : L"absente")
+			+ L"\nListe des entites : " + (i::entitylist ? L"OK" : L"absente");
+		MessageBoxW(nullptr, clientStatus.c_str(), L"Debug TF2", MB_OK);
 		i::clientmode	= **(iclientmodeshared***)((*(DWORD**)i::client)[10] + 0x5);
+
+		MessageBoxW(nullptr, L"[I04] Bloc client termine", L"Debug TF2", MB_OK);
 
 		// engine
 		i::engineclient	= static_cast<ivengineclient*>(engine("VEngineClient013", nullptr));
@@ -97,8 +111,12 @@ namespace s
 		i::enginevgui	= static_cast<ienginevgui*>(engine("VEngineVGui001", nullptr));
 		i::efx			= static_cast<ivefx*>(engine("VEngineEffects001", nullptr));
 
+		MessageBoxW(nullptr, L"[I05] Bloc moteur termine", L"Debug TF2", MB_OK);
+
 		// public
 		i::globals		= *reinterpret_cast<global_vars_base**>(u::find_signature("engine.dll", "A1 ? ? ? ? 8B 11 68") + 8);
+
+		MessageBoxW(nullptr, L"[I06] Bloc donnees globales termine", L"Debug TF2", MB_OK);
 
 		// vgui
 		i::surface		= static_cast<isurface*>(mat("VGUI_Surface030", nullptr));
