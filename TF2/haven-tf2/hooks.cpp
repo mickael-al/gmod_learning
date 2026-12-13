@@ -1,11 +1,4 @@
-#include "aimbot.h"
-#include "movement.h"
-#include "movement_simulate.h"
-#include "player_manager.h"
-#include "prediction.h"
-#include "projectile aim.h"
 #include "sdk.h"
-#include "stab.h"
 
 void paint(uintptr_t ecx, paint_mode_t mode) {
   if (g_cl.m_unloading)
@@ -26,8 +19,6 @@ void paint(uintptr_t ecx, paint_mode_t mode) {
     g_interfaces.m_surface->start_drawing();
     {
       g_input.poll();
-      g_visuals.on_paint();
-      g_proj.draw();
       g_ui.on_paint();
     }
     g_interfaces.m_surface->finish_drawing();
@@ -35,39 +26,11 @@ void paint(uintptr_t ecx, paint_mode_t mode) {
 }
 
 void override_view(uintptr_t ecx, c_view_setup* view) {
-  if (g_cl.m_local) {
-    bool        state      = g_ui.m_controls.misc.third_person->value_->enabled;
-    static bool last_state = state;
-
-    if (state != last_state)
-      g_cl.m_local->force_taunt_cam(state);
-
-    if (state) {
-      vector view_angles;
-      g_interfaces.m_engine->get_view_angles(view_angles);
-
-      vector forward;
-      vector right;
-      vector up;
-      view_angles.angle_vectors(&forward, &right, &up);
-
-      view->m_origin += right * g_ui.m_controls.misc.third_person_horizontal_offset->m_value;
-      view->m_origin += up * g_ui.m_controls.misc.third_person_vertical_offset->m_value;
-      view->m_origin += forward * g_ui.m_controls.misc.third_person_distance_offset->m_value;
-    }
-    last_state = state;
-  }
-
   g_hooks.m_original.override_view(ecx, view);
 }
 
-bool create_move(void* idk, float sample, usercmd_t* cmd) {
-  g_hooks.m_original.create_move(sample, cmd);
-  if (cmd->command_number_ != 0) {
-    g_interfaces.m_engine->set_view_angles(cmd->m_viewangles);
-    g_cl.on_move(cmd);
-  }
-  return false;
+bool create_move(void*, float sample, usercmd_t* cmd) {
+  return g_hooks.m_original.create_move(sample, cmd);
 }
 
 LRESULT wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -90,11 +53,6 @@ void frame_stage(void* _this, client_frame_stage_t stage) {
   g_cl.m_local = g_interfaces.m_entity_list->get_entity<c_base_player>(
       g_interfaces.m_engine->get_local_player());
   g_hooks.m_original.frame_stage(_this, stage);
-  if (stage == FRAME_NET_UPDATE_POSTDATAUPDATE_END) {
-    if (g_cl.m_local) {
-      g_player_manager.update_players();
-    }
-  }
 }
 
 void lock_cursor(uintptr_t ecx) {
@@ -104,28 +62,10 @@ void lock_cursor(uintptr_t ecx) {
 
 void calc_view_model(uintptr_t ecx, c_base_player* owner, const vector& eye_position,
                      vector& eye_angles) {
-
-  vector forward, right, up;
-  eye_angles.angle_vectors(&forward, &right, &up);
-
-  vector eye_pos =
-      eye_position + ((right * g_ui.m_controls.visuals.view_model.x_offset->m_value) +
-                      (forward * g_ui.m_controls.visuals.view_model.y_offset->m_value) +
-                      (up * g_ui.m_controls.visuals.view_model.z_offset->m_value));
-
-  eye_angles.m_z += g_ui.m_controls.visuals.view_model.roll->m_value; // VM Roll
-  g_hooks.m_original.calc_view_model(ecx, owner, eye_pos, eye_angles);
+  g_hooks.m_original.calc_view_model(ecx, owner, eye_position, eye_angles);
 }
 
 void estimate_abs_velocity(uintptr_t ecx, vector& vel) noexcept {
-  const auto entity = reinterpret_cast<c_base_player*>(ecx);
-  if (g_cl.m_local && entity != g_cl.m_local &&
-      entity->get_client_class()->m_class_id == 247 /*CTFPlayer*/) // ur class id is outdated
-  {
-    vel = entity->calculate_abs_velocity();
-    return;
-  }
-
   g_hooks.m_original.estimate_abs_velocity(ecx, vel);
 }
 

@@ -1,11 +1,4 @@
 #include "sdk.h"
-#include "projectile aim.h"
-#include "stab.h"
-#include "movement_simulate.h"
-#include "movement.h"
-#include "aimbot.h"
-#include "player_manager.h"
-#include "prediction.h"
 
 void c_client::init() {
   while (!this->m_hwnd)
@@ -33,32 +26,7 @@ void c_client::unload() {
 }
 
 void c_client::on_move(usercmd_t* cmd) {
-  this->m_cmd   = cmd;
+  this->m_cmd = cmd;
   this->m_local = g_interfaces.m_entity_list->get_entity<c_base_player>(
       g_interfaces.m_engine->get_local_player());
-
-  vector original_view = cmd->m_viewangles;
-  if (this->m_local) {
-
-    if (g_ui.m_controls.misc.auto_strafer->m_value)
-      g_local_move.auto_strafe(&original_view.m_y);
-    g_local_move.bhop();
-
-    g_prediction.start();
-    {
-      this->m_shoot_pos = this->m_local->m_vec_origin() + this->m_local->m_view_offset();
-      if (g_cl.m_weapon = g_cl.m_local->get_active_weapon()) {
-        g_aimbot.run(m_local, cmd);
-        g_proj.run();
-        // g_backstab.run();
-      }
-    }
-    g_prediction.finish();
-  }
-  while (cmd->m_viewangles.m_y > 180.f)
-    cmd->m_viewangles.m_y -= 360.f;
-  while (cmd->m_viewangles.m_y < -180.f)
-    cmd->m_viewangles.m_y += 360.f;
-  cmd->m_viewangles.m_x = std::clamp<float>(cmd->m_viewangles.m_x, -89.9f, 89.9f);
-  g_local_move.correct_movement(original_view);
 }

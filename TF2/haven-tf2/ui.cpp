@@ -1,16 +1,37 @@
 #include "sdk.h"
 
-void save_callback() {
-  g_config.save(
-      std::format("config_{}.intern", g_ui.m_controls.config.config_slot->m_selected_index + 1)
-          .c_str());
-}
+#include <chrono>
+#include <cstdio>
 
-void load_callback() {
-  g_config.load(
-      std::format("config_{}.intern", g_ui.m_controls.config.config_slot->m_selected_index + 1)
-          .c_str());
+namespace {
+const char* bot_count_text(std::chrono::steady_clock::time_point now) {
+  static auto next_update = std::chrono::steady_clock::time_point::min();
+  static char text[48];
+
+  auto* engine = g_interfaces.m_engine;
+  if (!engine || !engine->is_in_game()) {
+    next_update = std::chrono::steady_clock::time_point::min();
+    return "Bots connectes : --";
+  }
+
+  if (now >= next_update) {
+    int bots = 0;
+    const int max_clients = engine->get_max_clients();
+    for (int slot = 1; slot <= max_clients; ++slot) {
+      player_info_t player{};
+      if (engine->get_player_info(slot, &player) &&
+          player.m_fake_player && !player.m_is_hltv && !player.m_is_replay) {
+        ++bots;
+      }
+    }
+
+    std::snprintf(text, sizeof(text), "Bots connectes : %d", bots);
+    next_update = now + std::chrono::milliseconds(500);
+  }
+
+  return text;
 }
+} // namespace
 
 void key_bind_t::update() {
   type = std::clamp(type, 0, static_cast<int>(this->key_bind_types_.size()));
@@ -36,105 +57,14 @@ void key_bind_t::update() {
 }
 
 void c_ui::init() {
-  // initialize our draw functions.
   this->m_draw.init();
-
-  const auto main_window = this->add_window("haven", {290, 50, 548, 350});
-  {
-    const auto aim = main_window->add_tab("Aim");
-    {
-      const auto players = aim->add_groupbox("Projectile", {0, 5, 234, 322});
-      {
-        this->m_controls.aim.players.enabled = players->add_checkbox("Enabled");
-        this->m_controls.aim.players.key     = players->add_keybind("Key", "Aimbot key", 0);
-        this->m_controls.aim.players.interp =
-            players->add_slider("Interp", 4, 10, "Interpolation On Player Prediction");
-        // this->m_controls.aim.players.hitchance =
-        //     players->add_slider("Hitchance", 0, 100, "Hitchance For Player Prediction");
-        this->m_controls.aim.players.fire_mode = players->add_combobox("Fire Mode");
-        {
-          this->m_controls.aim.players.fire_mode->add_item("Default");
-          this->m_controls.aim.players.fire_mode->add_item("Auto Release");
-          this->m_controls.aim.players.fire_mode->add_item("Automatic");
-        }
-      }
-      const auto other = aim->add_groupbox("Other", {239, 5, 234, 322});
-      {
-        this->m_controls.aim.other.enabled   = other->add_checkbox("Enabled");
-        this->m_controls.aim.other.key       = other->add_keybind("Key", "Aimbot key", 0);
-        this->m_controls.aim.other.auto_fire = other->add_checkbox("Auto Fire");
-      }
-    }
-    const auto visuals = main_window->add_tab("Visuals");
-    {
-      const auto players = visuals->add_groupbox("Players", {0, 5, 234, 322});
-      {
-        this->m_controls.visuals.players.enabled = players->add_checkbox("Enabled");
-        this->m_controls.visuals.players.name    = players->add_checkbox("Name");
-        this->m_controls.visuals.players.box     = players->add_checkbox("Box");
-        this->m_controls.visuals.players.health  = players->add_combobox("Health");
-        this->m_controls.visuals.players.health->add_item("Off");
-        this->m_controls.visuals.players.health->add_item("Bar");
-        this->m_controls.visuals.players.health->add_item("Text");
-        this->m_controls.visuals.players.flags     = players->add_checkbox("Flags");
-        this->m_controls.visuals.players.weapon    = players->add_checkbox("Weapon");
-        this->m_controls.visuals.players.offscreen = players->add_checkbox("Off Screen Arrows");
-      }
-      const auto viewmodel = visuals->add_groupbox("Viewmodel", {239, 5, 234, 322});
-      {
-        this->m_controls.visuals.view_model.x_offset =
-            viewmodel->add_slider("X Offset", -10, 10);
-        this->m_controls.visuals.view_model.y_offset =
-            viewmodel->add_slider("Y Offset", -10, 10);
-        this->m_controls.visuals.view_model.z_offset =
-            viewmodel->add_slider("Z Offset", -10, 10);
-        this->m_controls.visuals.view_model.roll = viewmodel->add_slider("Roll", -180, 180);
-      }
-    }
-    const auto misc = main_window->add_tab("Misc");
-    {
-      const auto misc2 = misc->add_groupbox("Misc", {0, 5, 473, 322});
-      {
-        this->m_controls.misc.auto_strafer = misc2->add_checkbox("Auto Strafer");
-        this->m_controls.misc.third_person =
-            misc2->add_keybind("Third Person Key", "Third Person Key", key_bind_type_toggle);
-        this->m_controls.misc.third_person_horizontal_offset =
-            misc2->add_slider("Thirdperson Horizontal Offset", -100, 100);
-        this->m_controls.misc.third_person_vertical_offset =
-            misc2->add_slider("Thirdperson Vertical Offset", -100, 100);
-        this->m_controls.misc.third_person_distance_offset =
-            misc2->add_slider("Thirdperson Distance Offset", -100, 100);
-      }
-    }
-  }
-
-  const auto config_window = this->add_window("Config", {15, 50, 270, 128});
-  {
-    const auto tab = config_window->add_tab("Main");
-    {
-      const auto groupbox = tab->add_groupbox("Config", {0, 5, 191, 91});
-      {
-        this->m_controls.config.config_slot = groupbox->add_combobox("Slot");
-        {
-          this->m_controls.config.config_slot->add_item("Default");
-          this->m_controls.config.config_slot->add_item("Slot 2");
-          this->m_controls.config.config_slot->add_item("Slot 3");
-          this->m_controls.config.config_slot->add_item("Slot 4");
-          this->m_controls.config.config_slot->add_item("Slot 5");
-        }
-
-        this->m_controls.config.save = groupbox->add_button(
-            "Save", save_callback, "Save your config (located in base tf2 folder)");
-        this->m_controls.config.load = groupbox->add_button(
-            "Load", load_callback, "Load your config (located in base tf2 folder)");
-      }
-    }
-  }
-  g_config.init();
+  this->add_window("TF2", {290, 50, 240, 66});
 }
 
 void c_ui::on_paint() {
-  this->m_current_time = g_interfaces.m_global_vars->m_real_time;
+  const auto now = std::chrono::steady_clock::now();
+  static const auto time_origin = now;
+  this->m_current_time = std::chrono::duration<float>(now - time_origin).count();
 
   // no windows.
   if (this->m_windows.empty())
@@ -142,9 +72,6 @@ void c_ui::on_paint() {
 
   if (g_input.key_pressed(VK_INSERT))
     this->m_open = !this->m_open;
-
-  for (auto& it : m_binds)
-    it->update();
 
   if (this->m_open) {
     this->m_fade = fminf(this->m_fade + 0.01f, 1.f);
@@ -156,9 +83,16 @@ void c_ui::on_paint() {
     for (const auto& window : this->m_windows)
       window->update();
 
-  if (g_ui.m_fade != 0.f)
-    for (const auto& window : this->m_windows)
+  if (this->m_fade != 0.f) {
+    for (const auto& window : this->m_windows) {
       window->paint();
+    }
+
+    const auto& area = this->m_windows.front()->m_area;
+    this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
+                      bot_count_text(now), {255, 255, 255, static_cast<int>(255.f * this->m_fade)},
+                      e_text_alignment::text_align_left);
+  }
 
   if (!this->m_open)
     return;
