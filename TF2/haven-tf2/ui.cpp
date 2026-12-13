@@ -5,12 +5,12 @@
 
 namespace {
 const char* bot_count_text(std::chrono::steady_clock::time_point now) {
-  static auto next_update = std::chrono::steady_clock::time_point::min();
+  static auto next_update = (std::chrono::steady_clock::time_point::min)();
   static char text[48];
 
   auto* engine = g_interfaces.m_engine;
   if (!engine || !engine->is_in_game()) {
-    next_update = std::chrono::steady_clock::time_point::min();
+    next_update = (std::chrono::steady_clock::time_point::min)();
     return "Bots connectes : --";
   }
 
