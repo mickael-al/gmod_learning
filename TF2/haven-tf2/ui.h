@@ -29,7 +29,6 @@ struct key_bind_t
 class c_ui
 {
     std::shared_ptr<c_window> add_window(const char* name, box_t area);
-    static void draw_cursor();
 
 public:
     float m_current_time;

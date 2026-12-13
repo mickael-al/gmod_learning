@@ -56,8 +56,7 @@ void frame_stage(void* _this, client_frame_stage_t stage) {
 }
 
 void lock_cursor(uintptr_t ecx) {
-  return g_ui.m_open ? g_interfaces.m_surface->unlock_cursor()
-                     : g_hooks.m_original.lock_cursor(ecx);
+  g_hooks.m_original.lock_cursor(ecx);
 }
 
 void calc_view_model(uintptr_t ecx, c_base_player* owner, const vector& eye_position,

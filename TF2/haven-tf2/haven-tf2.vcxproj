@@ -224,6 +224,7 @@
     <ClCompile Include="tab.cpp" />
     <ClCompile Include="tf2.cpp" />
     <ClCompile Include="tier0.cpp" />
+    <ClCompile Include="mvm_wave_hud.cpp" />
     <ClCompile Include="ui.cpp" />
     <ClCompile Include="utils.cpp" />
     <ClCompile Include="visuals.cpp" />
@@ -363,6 +364,7 @@
     <ClInclude Include="tab.h" />
     <ClInclude Include="tf2.h" />
     <ClInclude Include="tier0.h" />
+    <ClInclude Include="mvm_wave_hud.h" />
     <ClInclude Include="ui.h" />
     <ClInclude Include="usercmd.h" />
     <ClInclude Include="utils.h" />

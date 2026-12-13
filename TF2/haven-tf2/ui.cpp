@@ -1,4 +1,7 @@
 #include "sdk.h"
+#include "mvm_wave_hud.h"
+
+#include <algorithm>
 
 #include <chrono>
 #include <cstdio>
@@ -31,6 +34,86 @@ const char* bot_count_text(std::chrono::steady_clock::time_point now) {
 
   return text;
 }
+
+void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_hud::wave_snapshot& wave, int alpha)
+{
+  const int columns = (wave.enemies.size() > 8 || wave.support.size() > 8) ? 2 : 1;
+  const int enemy_rows = (static_cast<int>(wave.enemies.size()) + columns - 1) / columns;
+  const int support_rows = (static_cast<int>(wave.support.size()) + columns - 1) / columns;
+
+  auto& area = window.m_area;
+  constexpr float row_height = 17.f;
+  const float enemy_height = row_height * (enemy_rows > 0 ? enemy_rows : 1);
+  area.m_h = 63.f + enemy_height + (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
+  window.paint();
+
+  const float x = area.m_x + 12.f;
+  const float width = area.m_w - 24.f;
+  const color foreground(255, 255, 255, alpha);
+  const color muted(190, 197, 200, alpha);
+  const color giant(238, 195, 126, alpha);
+
+  char heading[48];
+  if (wave.maximum > 0)
+  {
+    std::snprintf(heading, sizeof(heading), "Vague %d / %d", wave.current, wave.maximum);
+  }
+  else
+  {
+    std::snprintf(heading, sizeof(heading), "Vague %d", wave.current);
+  }
+  draw.text(draw.fonts.title, {x, area.m_y + 25.f}, heading, foreground, text_align_left);
+
+  if (wave.has_composition && wave.initial_enemies > 0)
+  {
+    const float fraction = std::clamp(static_cast<float>(wave.remaining) /
+                                          static_cast<float>(wave.initial_enemies),
+                                      0.f, 1.f);
+    draw.filled_rect({x, area.m_y + 46.f, width, 5.f}, {65, 69, 73, alpha});
+    if (fraction > 0.f)
+    {
+      draw.filled_rect({x, area.m_y + 46.f, width * fraction, 5.f}, {103, 167, 193, alpha});
+    }
+  }
+
+  const float enemy_y = area.m_y + 59.f;
+  if (!wave.has_composition || wave.enemies.empty())
+  {
+    draw.text(draw.fonts.main, {x, enemy_y},
+              wave.has_composition ? "Aucun ennemi restant" : "Detail indisponible",
+              muted, text_align_left);
+  }
+
+  const float column_width = width / static_cast<float>(columns);
+  const int name_limit = columns == 2 ? 18 : 40;
+  for (std::size_t index = 0; index < wave.enemies.size(); ++index)
+  {
+    const auto& enemy = wave.enemies[index];
+    char label[80];
+    std::snprintf(label, sizeof(label), "%d x %s%.*s", enemy.remaining,
+                  enemy.giant ? "Geant " : "", enemy.giant ? name_limit - 6 : name_limit, enemy.name.c_str());
+
+    draw.text(draw.fonts.main,
+              {x + static_cast<float>(index % columns) * column_width,
+               enemy_y + static_cast<float>(index / columns) * row_height},
+              label, enemy.giant ? giant : foreground, text_align_left);
+  }
+
+  if (!wave.support.empty())
+  {
+    const float support_y = enemy_y + enemy_height + 3.f;
+    draw.text(draw.fonts.main, {x, support_y}, "Soutien", muted, text_align_left);
+    for (std::size_t index = 0; index < wave.support.size(); ++index)
+    {
+      char label[64];
+      std::snprintf(label, sizeof(label), "%.*s", name_limit, wave.support[index].c_str());
+      draw.text(draw.fonts.main,
+                {x + static_cast<float>(index % columns) * column_width,
+                 support_y + (static_cast<float>(index / columns) + 1.f) * row_height},
+                label, foreground, text_align_left);
+    }
+  }
+}
 } // namespace
 
 void key_bind_t::update() {
@@ -58,7 +141,7 @@ void key_bind_t::update() {
 
 void c_ui::init() {
   this->m_draw.init();
-  this->add_window("TF2", {290, 50, 240, 66});
+  this->add_window("TF2", {18, 75, 310, 66});
 }
 
 void c_ui::on_paint() {
@@ -66,44 +149,41 @@ void c_ui::on_paint() {
   static const auto time_origin = now;
   this->m_current_time = std::chrono::duration<float>(now - time_origin).count();
 
-  // no windows.
-  if (this->m_windows.empty())
-    return;
-
   if (g_input.key_pressed(VK_INSERT))
+  {
     this->m_open = !this->m_open;
-
-  if (this->m_open) {
-    this->m_fade = fminf(this->m_fade + 0.01f, 1.f);
-  } else {
-    this->m_fade = fmaxf(this->m_fade - 0.01f, 0.f);
   }
 
-  if (this->m_open && g_ui.m_fade == 1.f)
-    for (const auto& window : this->m_windows)
-      window->update();
-
-  if (this->m_fade != 0.f) {
-    for (const auto& window : this->m_windows) {
-      window->paint();
-    }
-
-    const auto& area = this->m_windows.front()->m_area;
-    this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
-                      bot_count_text(now), {255, 255, 255, static_cast<int>(255.f * this->m_fade)},
-                      e_text_alignment::text_align_left);
-  }
-
-  if (!this->m_open)
+  this->m_fade = this->m_open ? fminf(this->m_fade + 0.01f, 1.f)
+                            : fmaxf(this->m_fade - 0.01f, 0.f);
+  if (this->m_windows.empty() || this->m_fade == 0.f)
+  {
     return;
+  }
 
-  // sort based on the last time we clicked the window.
-  std::ranges::sort(this->m_windows, [&](const std::shared_ptr<c_window>& first,
-                                         const std::shared_ptr<c_window>& second) {
-    return first->m_last_click_time < second->m_last_click_time;
-  });
+  static auto next_wave_read = now;
+  static mvm_hud::wave_snapshot wave;
+  if (now >= next_wave_read)
+  {
+    wave = mvm_hud::read();
+    next_wave_read = now + std::chrono::milliseconds(250);
+  }
 
-  draw_cursor();
+  auto& window = *this->m_windows.front();
+  const int alpha = static_cast<int>(255.f * this->m_fade);
+  if (wave.current > 0)
+  {
+    draw_mvm_panel(this->m_draw, window, wave, alpha);
+  }
+  else
+  {
+    window.m_area.m_h = 66.f;
+    window.paint();
+
+    const auto& area = window.m_area;
+    this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
+                      bot_count_text(now), {255, 255, 255, alpha}, text_align_left);
+  }
 }
 
 std::shared_ptr<c_window> c_ui::add_window(const char* name, box_t area) {
@@ -113,13 +193,6 @@ std::shared_ptr<c_window> c_ui::add_window(const char* name, box_t area) {
   this->m_windows.emplace_back(window);
 
   return window;
-}
-
-void c_ui::draw_cursor() {
-  g_ui.m_draw.filled_rect({g_input.m_mouse_pos.m_x - 4, g_input.m_mouse_pos.m_y - 4, 8, 8},
-                          {70, 70, 70});
-  g_ui.m_draw.outlined_rect({g_input.m_mouse_pos.m_x - 4, g_input.m_mouse_pos.m_y - 4, 8, 8},
-                            {85, 85, 85});
 }
 
 void c_ui::draw_t::init() {

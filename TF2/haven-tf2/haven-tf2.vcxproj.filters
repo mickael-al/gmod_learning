@@ -289,6 +289,9 @@
     <ClCompile Include="input.cpp">
       <Filter>sdk\input</Filter>
     </ClCompile>
+    <ClCompile Include="mvm_wave_hud.cpp">
+      <Filter>ui</Filter>
+    </ClCompile>
     <ClCompile Include="ui.cpp">
       <Filter>ui</Filter>
     </ClCompile>
@@ -519,6 +522,9 @@
     </ClInclude>
     <ClInclude Include="input.h">
       <Filter>sdk\input</Filter>
+    </ClInclude>
+    <ClInclude Include="mvm_wave_hud.h">
+      <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="ui.h">
       <Filter>ui</Filter>
