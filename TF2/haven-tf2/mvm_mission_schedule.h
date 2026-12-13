@@ -35,6 +35,9 @@ namespace mvm_hud
     std::vector<std::string> robots;
     std::vector<mission_lot_summary> lots;
     std::vector<std::string_view> notes;
+    bool current = false;
+    bool upcoming = false;
+    bool support = false;
 
     bool operator==(const mission_group_summary&) const = default;
   };
@@ -60,6 +63,7 @@ namespace mvm_hud
     int next_wave = 0;
     bool opening_estimate = false;
     std::array<mission_group_summary, 2> group_rows;
+    std::vector<mission_group_summary> wave_rows;
     std::vector<std::string> details;
 
     void update(const wave_snapshot& wave, bool same_wave);

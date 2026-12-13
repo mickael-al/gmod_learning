@@ -289,6 +289,7 @@ namespace
 
     mission_group_summary result;
     result.label = std::move(label);
+    result.support = group.support;
     result.notes.assign(group.notes.begin(), group.notes.end());
     std::vector<robot_total> totals;
 
@@ -427,6 +428,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   {
     active_wave_ = nullptr;
     group_rows = {};
+    wave_rows.clear();
     details.clear();
     return;
   }
@@ -440,6 +442,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   {
     active_wave_ = nullptr;
     group_rows = {};
+    wave_rows.clear();
     catalog_error = "Numerotation differente du planning";
     const auto groups = valid_wave_index ? mission->waves[wave.current - 1].groups.size() : 0;
     catalog_diagnostic(details, wave, catalog_error, planned_count, groups);
@@ -455,9 +458,12 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     main_groups_.clear();
     group_counts_.clear();
     support_icons_.clear();
+    wave_rows.clear();
+    wave_rows.reserve(planned_wave->groups.size());
 
     for (const auto& group : planned_wave->groups)
     {
+      wave_rows.push_back(describe_group(group, std::string(group.id)));
       auto counts = build_group_counts(group);
       if (group.support)
       {
@@ -480,6 +486,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   if (main_groups_.empty())
   {
     group_rows = {};
+    wave_rows.clear();
     catalog_error = "Groupe principal absent du planning";
     catalog_diagnostic(details, wave, catalog_error, planned_count, planned_wave->groups.size());
     return;
@@ -515,12 +522,22 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
   detail_next_ = second.group;
   detail_evidence_ = estimated.evidence;
 
+  for (std::size_t index = 0; index < wave_rows.size(); ++index)
+  {
+    const auto* group = &planned_wave->groups[index];
+    wave_rows[index].current = group == selected;
+    wave_rows[index].upcoming = group == next.group;
+  }
+
   const char* first_role = has_estimate ? (opening_estimate ? "Debut estime" : "Estimee") : "Depart";
   group_rows[0] = describe_group(*first.group, group_label(first_role, first, wave.current));
+  group_rows[0].current = has_estimate;
+  group_rows[0].upcoming = !has_estimate;
   if (second.group)
   {
     group_rows[1] = describe_group(*second.group, group_label(has_estimate ? "Suivante" : "Ensuite",
                                                             second, wave.current));
+    group_rows[1].upcoming = has_estimate;
   }
   else
   {
