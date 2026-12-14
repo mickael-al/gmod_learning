@@ -270,7 +270,7 @@ std::vector<std::string> wrap_mission_text(std::string_view text, const c_ui::dr
   return lines;
 }
 
-constexpr std::size_t plan_columns = 7;
+constexpr std::size_t plan_columns = 4;
 constexpr int outside_table = -1;
 
 struct mvm_plan_columns
@@ -283,12 +283,12 @@ struct mvm_plan_columns
 
   explicit mvm_plan_columns(float available) : width(available)
   {
-    if (width >= 645.f)
+    if (width >= 445.f)
     {
-      count = 7;
-      const float flexible = width - 439.f;
-      widths = {114.f, flexible * 0.53f, 56.f, 110.f, 102.f, 57.f, flexible * 0.47f};
-      headings = {"Sous-vague", "Robots", "Niveau", "Lot/Max/Total", "Deb./Int. (s)", "Credits", "Notes"};
+      count = plan_columns;
+      const float flexible = width - 224.f;
+      widths = {114.f, flexible * 0.53f, 110.f, flexible * 0.47f};
+      headings = {"Sous-vague", "Robots", "Lot/Max/Total", "Notes"};
     }
     else if (width >= 333.f)
     {
@@ -379,7 +379,6 @@ void add_plan_lot(std::vector<mvm_plan_line>& lines, const c_ui::draw_t& draw,
 {
   const bool wide = columns.count == plan_columns;
   const auto counts = plan_values({lot.batch, lot.max_active, lot.total});
-  const auto delays = plan_values({lot.start_delay, lot.interval});
   const auto unit_count = (std::max)(std::size_t{1}, lot.units.size());
   for (std::size_t index = 0; index < unit_count; ++index)
   {
@@ -389,38 +388,21 @@ void add_plan_lot(std::vector<mvm_plan_line>& lines, const c_ui::draw_t& draw,
     if (unit)
     {
       cells[1] = unit->name;
-      if (wide)
-      {
-        cells[2] = unit->difficulty;
-      }
-      else if (!unit->difficulty.empty() && unit->difficulty != "-")
+      if (unit->difficulty.starts_with("PV "))
       {
         cells[1] += " (" + unit->difficulty + ')';
       }
     }
 
-    if (index == 0)
+    if (index == 0 && !counts.empty())
     {
       if (wide)
       {
-        cells[3] = counts;
-        cells[4] = delays;
-        cells[5] = lot.credits;
+        cells[2] = counts;
       }
       else
       {
-        if (!counts.empty())
-        {
-          append_plan_text(cells[1], "Lot / Max / Total " + counts);
-        }
-        if (!delays.empty())
-        {
-          append_plan_text(cells[1], "Deb. / Int. (s) " + delays);
-        }
-        if (!lot.credits.empty() && lot.credits != "-")
-        {
-          append_plan_text(cells[1], std::string("Credits ") + std::string(lot.credits));
-        }
+        append_plan_text(cells[1], "Lot / Max / Total " + counts);
       }
     }
     if (unit)
@@ -833,8 +815,7 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   const color upcoming(255, 203, 121, alpha);
   const color support(163, 209, 250, alpha);
   const std::array<color, plan_columns> column_colors = {
-    accent, foreground, {221, 186, 251, alpha}, {170, 234, 187, alpha},
-    {255, 208, 155, alpha}, {255, 230, 150, alpha}, {179, 212, 230, alpha}
+    accent, foreground, {170, 234, 187, alpha}, {179, 212, 230, alpha}
   };
   const auto column_ink = [&](std::size_t col)
   {
