@@ -2,7 +2,7 @@
 
 class c_window : public c_base_control
 {
-    bool dragging_ = false, clicked_ = false, hovering_title_bar_ = false;
+    bool dragging_ = false;
     vector_2d drag_offset_ = {0, 0}, padding_ = {0, 0};
     int selected_tab_ = 0;
     box_t item_area_ = {0, 0, 0}, tab_area_ = {0, 0, 0}, title_area_ = {0, 0, 0};
@@ -21,5 +21,6 @@ public:
     void paint() override;
     void paint(bool draw_background);
     void update() override;
+    void cancel_drag() { dragging_ = false; }
     std::shared_ptr<c_tab> add_tab(const char* name);
 };

@@ -1,5 +1,7 @@
 #include "sdk.h"
 
+#include <algorithm>
+
 c_window::c_window(const char* name, box_t area) {
   this->m_type   = e_control_type::CONTROL_TYPE_WINDOW;
   this->m_name   = name;
@@ -61,31 +63,40 @@ void c_window::paint(bool draw_background) {
 }
 
 void c_window::update() {
-  this->hovering_title_bar_ = g_input.hovering(this->title_area_);
-
-  // dragging.
-  if (this->hovering_title_bar_ && g_input.key_pressed(VK_LBUTTON))
-    this->clicked_ = true;
-
-  if (!g_input.key_down(VK_LBUTTON))
-    this->clicked_ = false;
-
-  if (this->dragging_ && !this->clicked_)
-    this->dragging_ = false;
-
-  if (this->dragging_ && this->clicked_) {
-    this->m_area.m_x = g_input.m_mouse_pos.m_x - this->drag_offset_.m_x;
-    this->m_area.m_y = g_input.m_mouse_pos.m_y - this->drag_offset_.m_y;
+  auto& area = this->m_area;
+  const box_t title{area.m_x, area.m_y, area.m_w, title_height};
+  const bool pressed = g_input.key_pressed(VK_LBUTTON);
+  if (!g_input.key_down(VK_LBUTTON)) {
+    this->cancel_drag();
+  } else if (pressed && g_input.hovering(title)) {
+    this->dragging_ = true;
+    this->drag_offset_ = {g_input.m_mouse_pos.m_x - area.m_x, g_input.m_mouse_pos.m_y - area.m_y};
   }
 
-  if (this->hovering_title_bar_) {
-    this->dragging_        = true;
-    this->drag_offset_.m_x = g_input.m_mouse_pos.m_x - this->m_area.m_x;
-    this->drag_offset_.m_y = g_input.m_mouse_pos.m_y - this->m_area.m_y;
+  if (this->dragging_) {
+    const auto x = g_input.m_mouse_pos.m_x - this->drag_offset_.m_x;
+    const auto y = g_input.m_mouse_pos.m_y - this->drag_offset_.m_y;
+    int width = 0;
+    int height = 0;
+    if (g_interfaces.m_engine) {
+      g_interfaces.m_engine->get_screen_size(width, height);
+    }
+
+    constexpr float margin = 12.f;
+    if (width > 0 && height > 0) {
+      const auto max_x = (std::max)(0.f, static_cast<float>(width) - area.m_w - margin);
+      const auto max_y = (std::max)(0.f, static_cast<float>(height) - area.m_h - margin);
+      area.m_x = std::clamp(x, 0.f, max_x);
+      area.m_y = std::clamp(y, 0.f, max_y);
+    } else {
+      area.m_x = (std::max)(x, 0.f);
+      area.m_y = (std::max)(y, 0.f);
+    }
   }
 
-  if (g_input.hovering(this->m_area) && g_input.key_pressed(VK_LBUTTON))
+  if (pressed && g_input.hovering(area)) {
     this->m_last_click_time = g_ui.m_current_time;
+  }
 
   this->update_children();
 }

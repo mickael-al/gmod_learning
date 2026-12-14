@@ -29,6 +29,7 @@ struct key_bind_t
 class c_ui
 {
     std::shared_ptr<c_window> add_window(const char* name, box_t area);
+    bool moving_window_ = false;
 
 public:
     float m_current_time;
@@ -41,6 +42,8 @@ public:
     }
     float m_fade = 1.f;
     float opacity() const { return 0.65f * m_fade; }
+    bool is_moving_window() const { return moving_window_; }
+    void set_window_move_mode(bool enabled, bool restore_cursor = true);
     color m_theme = {0x61, 0xBA, 0x3B};
     
     c_base_control* m_focused_control;

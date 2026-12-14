@@ -3,8 +3,9 @@
 __forceinline unsigned long __stdcall cheat_thread(_In_ LPVOID reserved) {
   g_cl.init();
 
-  while (!(GetAsyncKeyState(VK_DELETE)))
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  while (!g_cl.m_exit_requested.load(std::memory_order_acquire) && !GetAsyncKeyState(VK_DELETE)) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
 
   g_cl.unload();
 

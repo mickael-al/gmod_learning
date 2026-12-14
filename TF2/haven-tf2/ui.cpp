@@ -1143,6 +1143,30 @@ void c_ui::init() {
   this->add_window("TF2", {18, 75, overview_width, 66});
 }
 
+void c_ui::set_window_move_mode(bool enabled, bool restore_cursor) {
+  if (this->moving_window_ == enabled) {
+    return;
+  }
+
+  this->moving_window_ = enabled;
+  if (!this->m_windows.empty()) {
+    this->m_windows.front()->cancel_drag();
+  }
+
+  auto* surface = g_interfaces.m_surface;
+  if (!surface) {
+    return;
+  }
+  if (enabled) {
+    surface->unlock_cursor();
+  } else if (restore_cursor && g_cl.m_hwnd && GetForegroundWindow() == g_cl.m_hwnd &&
+             g_interfaces.m_engine && g_interfaces.m_engine->is_in_game() &&
+             !g_interfaces.m_engine->con_is_visible() && g_interfaces.m_engine_vgui &&
+             !g_interfaces.m_engine_vgui->is_game_ui_visible() && g_hooks.m_original.lock_cursor) {
+    g_hooks.m_original.lock_cursor(reinterpret_cast<uintptr_t>(surface));
+  }
+}
+
 void c_ui::on_paint() {
   const auto now = std::chrono::steady_clock::now();
   static const auto time_origin = now;
@@ -1151,6 +1175,16 @@ void c_ui::on_paint() {
   if (g_input.key_pressed(VK_INSERT))
   {
     this->m_open = !this->m_open;
+  }
+
+  const bool focused = g_cl.m_hwnd && GetForegroundWindow() == g_cl.m_hwnd;
+  if (!this->m_open || !focused || this->m_windows.empty())
+  {
+    this->set_window_move_mode(false, focused);
+  }
+  else if (g_input.key_pressed(VK_F6))
+  {
+    this->set_window_move_mode(!this->moving_window_);
   }
 
   this->m_fade = this->m_open ? fminf(this->m_fade + 0.01f, 1.f)
@@ -1193,6 +1227,21 @@ void c_ui::on_paint() {
   }
 
   auto& window = *this->m_windows.front();
+  POINT pointer{};
+  const bool show_pointer = this->moving_window_ && GetCursorPos(&pointer) &&
+                            ScreenToClient(g_cl.m_hwnd, &pointer);
+  if (this->moving_window_)
+  {
+    if (show_pointer)
+    {
+      g_input.m_mouse_pos = {static_cast<float>(pointer.x), static_cast<float>(pointer.y)};
+      window.update();
+    }
+    else
+    {
+      window.cancel_drag();
+    }
+  }
   const int alpha = static_cast<int>(255.f * this->opacity());
   if (panel.wave.current > 0)
   {
@@ -1217,6 +1266,17 @@ void c_ui::on_paint() {
     const auto& area = window.m_area;
     this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
                       bot_count_text(now), {255, 255, 255, alpha}, text_align_left);
+  }
+
+  if (show_pointer)
+  {
+    this->m_draw.outlined_rect(window.m_area, {117, 212, 231, alpha});
+    const auto mouse = g_input.m_mouse_pos;
+    const color ink(255, 255, 255, 255);
+    c_render::line(mouse, {mouse.m_x, mouse.m_y + 12.f}, ink);
+    c_render::line(mouse, {mouse.m_x + 8.f, mouse.m_y + 8.f}, ink);
+    c_render::line({mouse.m_x, mouse.m_y + 12.f}, {mouse.m_x + 4.f, mouse.m_y + 8.f}, ink);
+    c_render::line({mouse.m_x + 4.f, mouse.m_y + 8.f}, {mouse.m_x + 8.f, mouse.m_y + 8.f}, ink);
   }
 }
 

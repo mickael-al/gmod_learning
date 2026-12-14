@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 class c_client {
 public:
   const char*    m_user = "user";
@@ -7,7 +9,9 @@ public:
   c_base_player* m_local;
   c_base_weapon* m_weapon;
   vector         m_shoot_pos;
-  bool           m_unloading = false, m_debug_build = true;
+  std::atomic_bool m_exit_requested = false;
+  std::atomic_bool m_unloading = false;
+  bool           m_debug_build = true;
   HWND           m_hwnd = nullptr;
   view_matrix    m_view_matrix;
 

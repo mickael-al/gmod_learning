@@ -1,7 +1,7 @@
 #include "sdk.h"
 
 void paint(uintptr_t ecx, paint_mode_t mode) {
-  if (g_cl.m_unloading)
+  if (g_cl.m_unloading || g_cl.m_exit_requested.load(std::memory_order_relaxed))
     return g_hooks.m_original.paint(ecx, mode);
 
   g_hooks.m_original.paint(ecx, mode);
@@ -37,7 +37,31 @@ LRESULT wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
   if (g_cl.m_unloading)
     return CallWindowProcA(g_hooks.m_original.wnd_proc, hwnd, msg, wparam, lparam);
 
+  if (msg == WM_KEYDOWN && wparam == VK_F9) {
+    g_ui.set_window_move_mode(false);
+    g_cl.m_exit_requested.store(true, std::memory_order_release);
+    return 0;
+  }
+
+  if (msg == WM_KILLFOCUS) {
+    g_ui.set_window_move_mode(false, false);
+  }
+
   g_input.on_wnd_proc(hwnd, msg, wparam, lparam);
+  if (g_ui.is_moving_window()) {
+    if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_MOUSEMOVE) {
+      return 0;
+    }
+    if (msg == WM_INPUT) {
+      RAWINPUTHEADER header{};
+      UINT size = sizeof(header);
+      const auto received = GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam), RID_HEADER,
+                                            &header, &size, sizeof(header));
+      if (received == sizeof(header) && header.dwType == RIM_TYPEMOUSE) {
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+      }
+    }
+  }
 
   return CallWindowProcA(g_hooks.m_original.wnd_proc, hwnd, msg, wparam, lparam);
 }
@@ -56,6 +80,10 @@ void frame_stage(void* _this, client_frame_stage_t stage) {
 }
 
 void lock_cursor(uintptr_t ecx) {
+  if (!g_cl.m_unloading && g_ui.is_moving_window() && g_interfaces.m_surface) {
+    g_interfaces.m_surface->unlock_cursor();
+    return;
+  }
   g_hooks.m_original.lock_cursor(ecx);
 }
 
