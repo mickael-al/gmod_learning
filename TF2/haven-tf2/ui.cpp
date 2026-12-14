@@ -76,7 +76,7 @@ struct mvm_panel_state
                             wave.current == next.current && wave.maximum == next.maximum &&
                             wave.initial_enemies == next.initial_enemies && next.remaining <= wave.remaining;
     const bool same_wave = same_round && wave.has_activity && next.has_activity;
-    schedule.update(next, same_round);
+    schedule.update(next, same_round, now);
     if (!same_wave || next.between_waves)
     {
       seen.clear();
@@ -462,6 +462,24 @@ std::string plan_group_caption(const mvm_hud::mission_group_summary& group, bool
   return group.label;
 }
 
+std::string plan_overlap_caption(std::span<const std::string_view> groups)
+{
+  std::string caption;
+  for (const auto group : groups)
+  {
+    if (!caption.empty())
+    {
+      caption += ", ";
+    }
+    caption += group;
+  }
+  if (!caption.empty())
+  {
+    caption += groups.size() == 1 ? " active" : " actives";
+  }
+  return caption;
+}
+
 struct mvm_plan_view
 {
   bool whole_wave = false;
@@ -470,15 +488,16 @@ struct mvm_plan_view
   bool wrapped_whole_wave = false;
   std::vector<mvm_hud::mission_group_summary> source;
   std::vector<std::string> diagnostics;
+  std::string overlap;
   std::vector<std::string> group_labels;
   std::vector<mvm_plan_line> lines;
 
   void wrap(std::span<const mvm_hud::mission_group_summary> groups,
-            const std::vector<std::string>& details, const c_ui::draw_t& draw,
+            const std::vector<std::string>& details, std::string_view overlap_caption, const c_ui::draw_t& draw,
             const mvm_plan_columns& columns)
   {
     if (wrapped_width == columns.width && wrapped_whole_wave == whole_wave &&
-        std::ranges::equal(source, groups) && diagnostics == details)
+        std::ranges::equal(source, groups) && diagnostics == details && overlap == overlap_caption)
     {
       return;
     }
@@ -490,6 +509,7 @@ struct mvm_plan_view
     wrapped_whole_wave = whole_wave;
     source.assign(groups.begin(), groups.end());
     diagnostics = details;
+    overlap = overlap_caption;
     group_labels.clear();
     lines.clear();
     for (std::size_t index = 0; index < groups.size(); ++index)
@@ -519,7 +539,12 @@ struct mvm_plan_view
         add_plan_cells(lines, draw, columns, row, cells);
       }
 
-      auto caption = wrap_mission_text(group_labels.back(), draw, columns.widths[0] - 8.f);
+      auto label = group_labels.back();
+      if (index == 0)
+      {
+        append_plan_text(label, overlap);
+      }
+      auto caption = wrap_mission_text(label, draw, columns.widths[0] - 8.f);
       for (std::size_t line = 0; line < caption.size(); ++line)
       {
         if (first + line == lines.size())
@@ -716,7 +741,9 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   }
 
   const mvm_plan_columns columns(panel_width - 2.f * inset);
-  view.wrap(groups, schedule.details, draw, columns);
+  const auto overlap = !view.whole_wave && !schedule.observed_group.empty()
+      ? plan_overlap_caption(schedule.overlapping_groups) : std::string{};
+  view.wrap(groups, schedule.details, overlap, draw, columns);
   if (view.lines.empty())
   {
     return false;

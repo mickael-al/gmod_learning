@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <span>
 
 namespace mvm_hud
@@ -143,6 +144,19 @@ namespace
                ? result : -1;
   }
 
+  float seconds(std::string_view value)
+  {
+    if (value.empty())
+    {
+      return -1.f;
+    }
+
+    float result = -1.f;
+    const auto parsed = std::from_chars(value.data(), value.data() + value.size(), result);
+    return parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() &&
+           std::isfinite(result) && result >= 0.f ? result : -1.f;
+  }
+
   int robots_per_icon(const wiki_pack& pack)
   {
     const int total = number(pack.total);
@@ -184,6 +198,26 @@ namespace
                ? total / members : -1;
   }
 
+  void add_pack_counts(std::vector<progress_count>& counts, const wiki_pack& pack)
+  {
+    const auto per_icon = robots_per_icon(pack);
+    for (const auto& unit : pack.units)
+    {
+      for (const auto& icon : unit.icons)
+      {
+        const auto entry = std::ranges::find(counts, icon.key, &progress_count::icon);
+        if (entry == counts.end())
+        {
+          counts.push_back({icon.key, per_icon});
+        }
+        else
+        {
+          entry->count = entry->count < 0 || per_icon < 0 ? -1 : entry->count + per_icon;
+        }
+      }
+    }
+  }
+
   progress_group build_group_counts(const wiki_group& group)
   {
     progress_group result;
@@ -192,24 +226,107 @@ namespace
     {
       const auto total = number(pack.total);
       result.total = total < 0 || result.total < 0 ? -1 : result.total + total;
-      const auto per_icon = robots_per_icon(pack);
-      for (const auto& unit : pack.units)
+      add_pack_counts(result.counts, pack);
+    }
+    return result;
+  }
+
+  void add_lot_dependencies(planned_lot& lot, std::span<const std::string_view> notes,
+                            std::span<const wiki_group* const> main_groups, bool applies_to_whole_lot = true)
+  {
+    struct condition
+    {
+      std::string_view suffix;
+      bool wait_for_death;
+    };
+    constexpr std::string_view prefix = "Begins after ";
+    constexpr std::string_view conjunction = " and ";
+    constexpr condition conditions[] = {
+      {" has finished spawning", false},
+      {" have finished spawning", false},
+      {" is all dead", true},
+      {" are all dead", true}
+    };
+    for (auto note : notes)
+    {
+      if (!note.starts_with(prefix))
       {
-        for (const auto& icon : unit.icons)
+        continue;
+      }
+
+      const auto rule = std::ranges::find_if(conditions, [note](const condition& candidate)
+      {
+        return note.ends_with(candidate.suffix);
+      });
+      if (!applies_to_whole_lot || rule == std::end(conditions))
+      {
+        lot.unknown_dependency = true;
+        continue;
+      }
+
+      const bool wait_for_death = rule->wait_for_death;
+      note.remove_prefix(prefix.size());
+      note.remove_suffix(rule->suffix.size());
+      for (;;)
+      {
+        const auto split = note.find(conjunction);
+        auto reference = note.substr(0, split);
+        if (reference.starts_with("wave "))
         {
-          const auto entry = std::ranges::find(result.counts, icon.key, &progress_count::icon);
-          if (entry == result.counts.end())
-          {
-            result.counts.push_back({icon.key, per_icon});
-          }
-          else
-          {
-            entry->count = entry->count < 0 || per_icon < 0 ? -1 : entry->count + per_icon;
-          }
+          reference.remove_prefix(sizeof("wave ") - 1);
+        }
+        const auto group = std::ranges::find_if(main_groups, [reference](const auto* candidate)
+        {
+          return candidate->id == reference;
+        });
+        const auto index = static_cast<int>(group - main_groups.begin());
+        if (group == main_groups.end() || index == lot.group)
+        {
+          lot.unknown_dependency = true;
+        }
+        else if (std::ranges::none_of(lot.dependencies, [index, wait_for_death](const lot_dependency& dep)
+        {
+          return dep.group == index && dep.wait_for_death == wait_for_death;
+        }))
+        {
+          lot.dependencies.push_back({index, wait_for_death});
+        }
+
+        if (split == std::string_view::npos)
+        {
+          break;
+        }
+        note.remove_prefix(split + conjunction.size());
+      }
+    }
+  }
+
+  void build_planned_lots(std::vector<planned_lot>& lots, const wiki_wave& wave,
+                         std::span<const wiki_group* const> main_groups)
+  {
+    lots.clear();
+    for (const auto& group : wave.groups)
+    {
+      const auto group_entry = std::ranges::find(main_groups, &group);
+      const auto index = group_entry == main_groups.end() ? -1 : static_cast<int>(group_entry - main_groups.begin());
+      for (const auto& pack : group.packs)
+      {
+        auto& lot = lots.emplace_back();
+        lot.group = index;
+        lot.support = group.support;
+        lot.total = number(pack.total);
+        lot.batch = number(pack.batch);
+        lot.delay = seconds(pack.start_delay);
+        lot.interval = seconds(pack.interval);
+        add_pack_counts(lot.counts, pack);
+        add_lot_dependencies(lot, group.notes, main_groups);
+        add_lot_dependencies(lot, pack.notes, main_groups);
+        for (const auto& unit : pack.units)
+        {
+          add_lot_dependencies(lot, unit.notes, main_groups, pack.units.size() == 1);
         }
       }
     }
-    return result;
   }
 
   std::string robot_name(const wiki_unit& unit)
@@ -342,11 +459,17 @@ namespace
   };
 
   group_position following_group(const wiki_mission& mission, std::span<const wiki_group* const> groups,
-                                 std::size_t index, int current_wave)
+                                 std::size_t index, int current_wave, const lot_estimate& lots)
   {
-    if (index + 1 < groups.size())
+    for (auto next = index + 1; next < groups.size(); ++next)
     {
-      return {groups[index + 1], current_wave};
+      const auto rank = static_cast<int>(next);
+      if (std::ranges::find(lots.started_groups, rank) == lots.started_groups.end() &&
+          std::ranges::find(lots.active_groups, rank) == lots.active_groups.end() &&
+          std::ranges::find(lots.completed_groups, rank) == lots.completed_groups.end())
+      {
+        return {groups[next], current_wave};
+      }
     }
 
     if (static_cast<std::size_t>(current_wave) < mission.waves.size())
@@ -412,13 +535,16 @@ namespace
   }
 }
 
-void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave)
+void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave,
+                                       std::chrono::steady_clock::time_point now)
 {
   difficulty = {};
   title = {};
   wave_label = {};
   catalog_error = {};
   current_group = {};
+  observed_group = {};
+  overlapping_groups.clear();
   next_group = {};
   next_wave = 0;
   opening_estimate = false;
@@ -481,6 +607,7 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
         group_counts_.push_back(std::move(counts));
       }
     }
+    build_planned_lots(planned_lots_, *planned_wave, main_groups_);
   }
 
   if (main_groups_.empty())
@@ -500,27 +627,61 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
 
   const auto estimated = progress_.update(group_counts_, wave, same_wave && !rebuild_groups,
                                            spawns, support_icons_);
-  const bool has_estimate = estimated.index >= 0 &&
-                            static_cast<std::size_t>(estimated.index) < main_groups_.size();
-  const auto current_index = has_estimate ? static_cast<std::size_t>(estimated.index) : 0;
+  const auto lots = lot_progress_.update(planned_lots_, wave, same_wave && !rebuild_groups, spawns, now);
+  const auto valid_index = [this](int index)
+  {
+    return index >= 0 && static_cast<std::size_t>(index) < main_groups_.size();
+  };
+  auto selected_index = valid_index(lots.observed_group) ? lots.observed_group : estimated.index;
+  if (std::ranges::find(lots.completed_groups, selected_index) != lots.completed_groups.end())
+  {
+    int newest_active = -1;
+    for (const int active : lots.active_groups)
+    {
+      if (valid_index(active) && active > newest_active)
+      {
+        newest_active = active;
+      }
+    }
+    if (newest_active >= 0)
+    {
+      selected_index = newest_active;
+    }
+  }
+  const bool has_estimate = valid_index(selected_index);
+  const bool selected_observed = has_estimate && selected_index == lots.observed_group;
+  const auto current_index = has_estimate ? static_cast<std::size_t>(selected_index) : 0;
   const auto* selected = has_estimate ? main_groups_[current_index] : nullptr;
   const group_position first{main_groups_[current_index], wave.current};
-  const auto second = following_group(*mission, main_groups_, current_index, wave.current);
+  const auto second = following_group(*mission, main_groups_, current_index, wave.current, lots);
   const auto next = has_estimate ? second : first;
 
-  opening_estimate = estimated.evidence == progress_evidence::opening;
+  const auto evidence = selected_observed ? progress_evidence::observed_spawns : estimated.evidence;
+  opening_estimate = evidence == progress_evidence::opening;
   current_group = selected ? selected->id : std::string_view{};
+  if (selected_observed)
+  {
+    observed_group = selected->id;
+    for (const int active : lots.active_groups)
+    {
+      if (valid_index(active) && active < selected_index)
+      {
+        overlapping_groups.push_back(main_groups_[active]->id);
+      }
+    }
+  }
   next_group = next.group ? next.group->id : std::string_view{};
   next_wave = next.wave;
 
   if (!rebuild_groups && selected == detail_current_ && second.group == detail_next_ &&
-      estimated.evidence == detail_evidence_)
+      evidence == detail_evidence_ && selected_observed == detail_observed_)
   {
     return;
   }
   detail_current_ = selected;
   detail_next_ = second.group;
-  detail_evidence_ = estimated.evidence;
+  detail_evidence_ = evidence;
+  detail_observed_ = selected_observed;
 
   for (std::size_t index = 0; index < wave_rows.size(); ++index)
   {
@@ -529,7 +690,8 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     wave_rows[index].upcoming = group == next.group;
   }
 
-  const char* first_role = has_estimate ? (opening_estimate ? "Debut estime" : "Estimee") : "Depart";
+  const char* first_role = selected_observed ? "Observee" :
+                           has_estimate ? (opening_estimate ? "Debut estime" : "Estimee") : "Depart";
   group_rows[0] = describe_group(*first.group, group_label(first_role, first, wave.current));
   group_rows[0].current = has_estimate;
   group_rows[0].upcoming = !has_estimate;
@@ -546,5 +708,6 @@ void mvm_hud::mission_schedule::update(const wave_snapshot& wave, bool same_wave
     group_rows[1].robots = {"Fin du planning"};
   }
 
-  details = {evidence_label(estimated.evidence)};
+  details = {selected_observed ? "Position d'apres les apparitions ou eliminations par lot" :
+                                 evidence_label(evidence)};
 }
