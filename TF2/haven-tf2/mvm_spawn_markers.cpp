@@ -24,7 +24,10 @@ namespace
     int last_counter = -1;
     int player_class = 0;
     bool giant = false;
+    bool alive = false;
     bool confirms_alive = false;
+    bool pending_spawn = false;
+    bool pending_observation = false;
     clock_type::time_point pending_until{};
   };
 
@@ -39,8 +42,6 @@ namespace
   {
     std::size_t slot;
     int user_id;
-    int spawn_counter;
-    std::array<char, 32> name;
   };
 
   struct spawn_tracker
@@ -54,6 +55,7 @@ namespace
     int initial_enemies = 0;
     std::int64_t remaining = 0;
     bool between_waves = false;
+    bool has_sampled = false;
     clock_type::time_point next_sample{};
     clock_type::time_point next_sound{};
     std::vector<bot_slot> slots;
@@ -138,51 +140,127 @@ namespace
            (hit.m_fraction >= 1.f || (robot && hit.m_entity == robot));
   }
 
+  std::array<char, 32> robot_name(const bot_slot& slot)
+  {
+    constexpr std::array<const char*, 10> classes = {
+      "Robot", "Scout", "Sniper", "Soldier", "Demoman", "Medic", "Heavy", "Pyro", "Spy", "Engineer"
+    };
+    const auto index = static_cast<std::size_t>(slot.player_class);
+    std::array<char, 32> name{};
+    std::snprintf(name.data(), name.size(), "%s%s", slot.giant ? "Geant " : "",
+                  index < classes.size() ? classes[index] : classes[0]);
+    return name;
+  }
+
+  void record_spawn(std::size_t index, bot_slot& slot, clock_type::time_point now)
+  {
+    const auto robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(index));
+    if (!robot)
+    {
+      return;
+    }
+
+    const vector origin = robot->get_abs_origin();
+    if (tracker.journal_size == tracker.journal.size())
+    {
+      std::shift_left(tracker.journal.begin(), tracker.journal.end(), 1);
+      --tracker.journal_size;
+    }
+    tracker.journal[tracker.journal_size++] = {
+      now, robot_name(slot), origin.m_x, origin.m_y, origin.m_z, slot.giant
+    };
+    std::erase_if(tracker.compass_robots, [index](const tracked_robot& tracked)
+    {
+      return tracked.slot == index;
+    });
+    tracker.compass_robots.push_back({index, slot.user_id});
+    slot.pending_spawn = false;
+    slot.pending_until = now + observation_window;
+  }
+
   void sample_spawns(clock_type::time_point now)
   {
+    const bool announce = tracker.has_sampled || tracker.between_waves;
     for (std::size_t index = 1; index < tracker.slots.size(); ++index)
     {
       const auto slot = static_cast<int>(index);
       auto& previous = tracker.slots[index];
       previous.confirms_alive = false;
       player_info_t info{};
-      if (!g_interfaces.m_engine->get_player_info(slot, &info) || info.m_user_id <= 0 ||
-          !info.m_fake_player || info.m_is_hltv || info.m_is_replay)
+      const bool has_player_info = g_interfaces.m_engine->get_player_info(slot, &info);
+      if (has_player_info && (!info.m_fake_player || info.m_is_hltv || info.m_is_replay))
       {
         previous = {};
         continue;
       }
 
-      if (previous.user_id != info.m_user_id)
+      const bool confirmed_fake_player = has_player_info && info.m_user_id > 0;
+      if (confirmed_fake_player && previous.user_id != info.m_user_id)
       {
-        previous = {};
+        if (previous.user_id == 0)
+        {
+          const auto tracked = std::ranges::find(tracker.compass_robots, index, &tracked_robot::slot);
+          if (tracked != tracker.compass_robots.end())
+          {
+            tracked->user_id = info.m_user_id;
+          }
+        }
+        else
+        {
+          previous = {};
+        }
         previous.user_id = info.m_user_id;
       }
 
       mvm_hud::robot_spawn_sample sample;
-      if (!mvm_hud::read_robot_spawn(slot, sample))
+      if (!mvm_hud::read_robot_spawn(slot, sample, confirmed_fake_player))
       {
+        continue;
+      }
+
+      const bool changed_counter = sample.counter >= 0 && previous.last_counter >= 0 &&
+                                   sample.counter != previous.last_counter;
+      if (sample.counter >= 0)
+      {
+        previous.last_counter = sample.counter;
+      }
+      if (!sample.alive_invader)
+      {
+        previous.alive = false;
+        previous.pending_spawn = false;
+        previous.pending_observation = false;
         previous.pending_until = {};
         continue;
       }
 
-      if (sample.counter != previous.last_counter)
+      const bool spawned = !previous.alive || changed_counter;
+      if (spawned)
       {
-        // Le premier releve etablit la reference pour cet utilisateur.
-        const bool spawned = previous.last_counter >= 0 && sample.alive_invader;
-        previous.pending_until = spawned ? now + observation_window : clock_type::time_point{};
-        previous.last_counter = sample.counter;
-        // Le HUD peut encore indiquer la preparation au premier spawn de la vague.
-        if (spawned && sample.player_class >= 1 && sample.player_class <= 9)
+        previous.pending_spawn = announce;
+        previous.pending_observation = announce;
+        previous.pending_until = {};
+      }
+      previous.alive = true;
+      previous.confirms_alive = true;
+      if (spawned || sample.player_class > 0)
+      {
+        previous.player_class = sample.player_class;
+      }
+      previous.giant = sample.giant;
+      if (!tracker.between_waves)
+      {
+        if (previous.pending_observation && !sample.icon.empty())
         {
           add_observation(sample.icon);
+          previous.pending_observation = false;
+        }
+        if (previous.pending_spawn)
+        {
+          record_spawn(index, previous, now);
         }
       }
-
-      previous.confirms_alive = sample.alive_invader;
-      previous.player_class = sample.alive_invader ? sample.player_class : 0;
-      previous.giant = sample.giant;
     }
+    tracker.has_sampled = true;
   }
 
   void prune_compass_robots()
@@ -195,29 +273,33 @@ namespace
       }
 
       const auto& slot = tracker.slots[robot.slot];
-      return !slot.confirms_alive || slot.user_id != robot.user_id ||
-             slot.last_counter != robot.spawn_counter;
+      return !slot.alive || slot.user_id != robot.user_id;
     });
   }
 
   void sample_compass_target()
   {
     tracker.compass = {};
-    while (!tracker.compass_robots.empty())
+    for (auto entry = tracker.compass_robots.rbegin(); entry != tracker.compass_robots.rend(); ++entry)
     {
-      const auto& tracked = tracker.compass_robots.back();
-      auto* robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(tracked.slot));
+      const auto& slot = tracker.slots[entry->slot];
+      if (!slot.confirms_alive)
+      {
+        continue;
+      }
+
+      const auto robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(entry->slot));
       const int health = robot ? robot->get_health() : 0;
       if (health > 0)
       {
-        tracker.compass.name = tracked.name;
-        tracker.compass.health = health;
-        tracker.compass.count = tracker.compass_robots.size();
-        tracker.compass_origin = robot->get_abs_origin();
-        return;
+        if (tracker.compass.count == 0)
+        {
+          tracker.compass.name = robot_name(slot);
+          tracker.compass.health = health;
+          tracker.compass_origin = robot->get_abs_origin();
+        }
+        ++tracker.compass.count;
       }
-
-      tracker.compass_robots.pop_back();
     }
   }
 
@@ -247,16 +329,13 @@ namespace
 
   void mark_spawns(const vector& camera, int width, int height, clock_type::time_point now)
   {
-    constexpr std::array<const char*, 10> classes = {
-      "", "Scout", "Sniper", "Soldier", "Demoman", "Medic", "Heavy", "Pyro", "Spy", "Engineer"
-    };
     bool added_marker = false;
     for (std::size_t index = 1; index < tracker.slots.size(); ++index)
     {
       auto& previous = tracker.slots[index];
       const int player_class = previous.player_class;
-      if (now >= previous.pending_until || player_class <= 0 ||
-          player_class >= static_cast<int>(classes.size()) || player_class == spy_class)
+      if (!previous.confirms_alive || now >= previous.pending_until ||
+          player_class < 1 || player_class > 9 || player_class == spy_class)
       {
         continue;
       }
@@ -278,18 +357,8 @@ namespace
       world_marker marker;
       marker.position = anchor;
       marker.expires = now + marker_lifetime;
-      std::snprintf(marker.name.data(), marker.name.size(), "%s%s",
-                    previous.giant ? "Geant " : "", classes[player_class]);
+      marker.name = robot_name(previous);
       tracker.markers.push_back(marker);
-      if (tracker.journal_size == tracker.journal.size())
-      {
-        std::shift_left(tracker.journal.begin(), tracker.journal.end(), 1);
-        --tracker.journal_size;
-      }
-      tracker.journal[tracker.journal_size++] = {
-        now, marker.name, origin.m_x, origin.m_y, origin.m_z, previous.giant
-      };
-      tracker.compass_robots.push_back({index, previous.user_id, previous.last_counter, marker.name});
       previous.pending_until = {};
       added_marker = true;
     }
@@ -387,9 +456,18 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
     tracker.compass_robots.clear();
     tracker.compass = {};
     clear_markers();
-    if (remaining_refilled && !wave.between_waves)
+    if (remaining_refilled && !wave.between_waves && !tracker.between_waves)
     {
       tracker.slots.clear();
+      tracker.has_sampled = false;
+    }
+    else if (!tracker.between_waves)
+    {
+      for (auto& slot : tracker.slots)
+      {
+        slot.pending_spawn = false;
+        slot.pending_observation = false;
+      }
     }
     tracker.next_sample = now;
   }
@@ -413,18 +491,24 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
     tracker.slots.resize(static_cast<std::size_t>(max_clients) + 1);
     sample_spawns(now);
     prune_compass_robots();
+    sample_compass_target();
     tracker.next_sample = now + sample_period;
   }
 
-  if (!enabled || !wave.has_activity || !g_interfaces.m_client || !g_interfaces.m_engine_trace || !g_cl.m_local)
+  const bool view_available = enabled && g_interfaces.m_client && g_cl.m_local;
+  const bool draw_world = view_available && wave.has_activity && g_interfaces.m_engine_trace;
+  if (!draw_world)
   {
-    tracker.compass = {};
     clear_markers();
+  }
+  tracker.compass.has_bearing = false;
+  if (!view_available)
+  {
     return;
   }
 
   std::erase_if(tracker.markers, [now](const world_marker& marker) { return marker.expires <= now; });
-  if (!needs_sample && tracker.markers.empty() && tracker.compass_robots.empty())
+  if (tracker.compass.count == 0 && (!draw_world || (!needs_sample && tracker.markers.empty())))
   {
     return;
   }
@@ -433,24 +517,21 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   int width = 0;
   int height = 0;
   engine->get_screen_size(width, height);
-  const bool has_view = width > 0 && height > 0 && g_interfaces.m_client->get_player_view(view);
-  if (needs_sample)
+  if (width <= 0 || height <= 0 || !g_interfaces.m_client->get_player_view(view))
   {
-    if (has_view)
-    {
-      mark_spawns(view.m_origin, width, height, now);
-    }
-    sample_compass_target();
-  }
-  if (!has_view)
-  {
-    tracker.compass.has_bearing = false;
     return;
   }
 
   orient_compass(view.m_angles.m_y);
-  for (const auto& marker : tracker.markers)
+  if (draw_world)
   {
-    draw_marker(marker, view.m_origin, width, height, now);
+    if (needs_sample)
+    {
+      mark_spawns(view.m_origin, width, height, now);
+    }
+    for (const auto& marker : tracker.markers)
+    {
+      draw_marker(marker, view.m_origin, width, height, now);
+    }
   }
 }

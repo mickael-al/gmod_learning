@@ -315,7 +315,7 @@ mvm_hud::wave_snapshot mvm_hud::read()
   return {};
 }
 
-bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample)
+bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample, bool confirmed_fake_player)
 {
   auto* entities = g_interfaces.m_entity_list;
   if (!entities)
@@ -344,12 +344,17 @@ bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample)
 
   const auto& table = *type->m_recv_table;
   bool robot = false;
+  const bool has_robot_flag = read_flag(resource, find_property(table, "m_bIsABot"), robot);
   robot_spawn_sample result;
-  if (!read_flag(resource, find_property(table, "m_bIsABot"), robot) || !robot ||
-      !read_integer(resource, find_property(table, "m_iSpawnCounter"), result.counter) ||
-      result.counter < 0 || result.counter > 1)
+  if (!(has_robot_flag ? robot : confirmed_fake_player))
   {
     return false;
+  }
+
+  int counter = -1;
+  if (read_integer(resource, find_property(table, "m_iSpawnCounter"), counter) && counter >= 0 && counter <= 1)
+  {
+    result.counter = counter;
   }
 
   int team_offset = 0;
@@ -368,26 +373,30 @@ bool mvm_hud::read_robot_spawn(int slot, robot_spawn_sample& sample)
   result.alive_invader = team == invader_team && life == life_alive;
   if (result.alive_invader)
   {
-    const auto* player_class = find_property(table, "m_PlayerClass");
-    const auto* class_table = array_table(player_class);
-    if (!class_table ||
-        !read_integer(resource + player_class->m_offset, find_property(*class_table, "m_iClass"),
-                      result.player_class))
-    {
-      return false;
-    }
-
     read_flag(resource, find_property(table, "m_bIsMiniBoss"), result.giant);
 
-    const auto* icon = find_property(*class_table, "m_iszClassIcon");
-    if (icon && icon->m_recv_type == dpt_string && icon->m_offset >= 0 &&
-        icon->m_string_buffer_size > 0 && icon->m_string_buffer_size <= MAX_PATH)
+    const auto* player_class = find_property(table, "m_PlayerClass");
+    const auto* class_table = array_table(player_class);
+    if (class_table)
     {
-      const auto* name = resource + player_class->m_offset + icon->m_offset;
-      const auto* end = static_cast<const char*>(std::memchr(name, '\0', icon->m_string_buffer_size));
-      if (end)
+      const auto* class_resource = resource + player_class->m_offset;
+      int class_index = 0;
+      if (read_integer(class_resource, find_property(*class_table, "m_iClass"), class_index) &&
+          class_index >= 1 && class_index <= 9)
       {
-        result.icon.assign(name, end);
+        result.player_class = class_index;
+      }
+
+      const auto* icon = find_property(*class_table, "m_iszClassIcon");
+      if (icon && icon->m_recv_type == dpt_string && icon->m_offset >= 0 &&
+          icon->m_string_buffer_size > 0 && icon->m_string_buffer_size <= MAX_PATH)
+      {
+        const auto* name = class_resource + icon->m_offset;
+        const auto* end = static_cast<const char*>(std::memchr(name, '\0', icon->m_string_buffer_size));
+        if (end)
+        {
+          result.icon.assign(name, end);
+        }
       }
     }
   }

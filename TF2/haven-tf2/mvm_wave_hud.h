@@ -37,7 +37,7 @@ namespace mvm_hud
 
   struct robot_spawn_sample
   {
-    int counter = 0;
+    int counter = -1;
     int player_class = 0;
     bool alive_invader = false;
     bool giant = false;
@@ -68,7 +68,8 @@ namespace mvm_hud
   };
 
   wave_snapshot read();
-  bool read_robot_spawn(int slot, robot_spawn_sample& sample);
+  // La confirmation vient du relevé de joueur quand le drapeau réseau est indisponible.
+  bool read_robot_spawn(int slot, robot_spawn_sample& sample, bool confirmed_fake_player = false);
   // Vue valide jusqu'au prochain appel a paint_spawn_markers.
   std::span<const observed_spawn> spawn_observations(const wave_snapshot& wave);
   // Ordre chronologique. Vue valide jusqu'au prochain appel a paint_spawn_markers.
