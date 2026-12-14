@@ -691,7 +691,9 @@ void draw_spawn_compass(c_ui::draw_t& draw, const box_t& area, float row_height,
   const float x = area.m_x + 73.f;
   const float y = area.m_y + 5.f;
   const float width = area.m_w - 81.f;
-  const auto name = target.count > 0 ? clip_mission_line(target.name.data(), draw, width) : "Aucune cible";
+  const std::string_view target_name = target.count > 0 ? target.name.data() :
+                                      target.unavailable ? "Cible indisponible" : "Aucune cible";
+  const auto name = clip_mission_line(target_name, draw, width);
   const auto count = "Pile " + std::to_string(target.count);
   draw.text(draw.fonts.main, {x, y}, "Boussole", muted, text_align_left);
   draw.text(draw.fonts.main, {x, y + row_height}, name.c_str(), target.count > 0 ? accent : muted, text_align_left);

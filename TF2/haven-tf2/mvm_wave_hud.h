@@ -65,6 +65,7 @@ namespace mvm_hud
     std::size_t count = 0;
     float bearing = 0.f;
     bool has_bearing = false;
+    bool unavailable = false;
   };
 
   wave_snapshot read();

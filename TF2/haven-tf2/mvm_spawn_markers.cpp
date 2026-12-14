@@ -16,6 +16,7 @@ namespace
   constexpr auto observation_window = std::chrono::milliseconds(250);
   constexpr auto marker_lifetime = std::chrono::seconds(10);
   constexpr auto sound_interval = std::chrono::milliseconds(500);
+  constexpr int max_player_slots = 256;
   constexpr int spy_class = 8;
 
   struct bot_slot
@@ -280,27 +281,58 @@ namespace
   void sample_compass_target()
   {
     tracker.compass = {};
-    for (auto entry = tracker.compass_robots.rbegin(); entry != tracker.compass_robots.rend(); ++entry)
+    if (tracker.between_waves)
     {
-      const auto& slot = tracker.slots[entry->slot];
-      if (!slot.confirms_alive)
+      return;
+    }
+
+    bool has_unavailable_robot = false;
+    const auto sample_robot = [&](std::size_t index)
+    {
+      const auto& slot = tracker.slots[index];
+      if (!slot.alive)
       {
-        continue;
+        return;
       }
 
-      const auto robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(entry->slot));
-      const int health = robot ? robot->get_health() : 0;
-      if (health > 0)
+      const auto robot = slot.confirms_alive
+          ? g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(index)) : nullptr;
+      if (!robot)
       {
-        if (tracker.compass.count == 0)
-        {
-          tracker.compass.name = robot_name(slot);
-          tracker.compass.health = health;
-          tracker.compass_origin = robot->get_abs_origin();
-        }
-        ++tracker.compass.count;
+        has_unavailable_robot = true;
+        return;
+      }
+
+      const int health = robot->get_health();
+      if (health <= 0)
+      {
+        return;
+      }
+      if (tracker.compass.count == 0)
+      {
+        tracker.compass.name = robot_name(slot);
+        tracker.compass.health = health;
+        tracker.compass_origin = robot->get_abs_origin();
+      }
+      ++tracker.compass.count;
+    };
+
+    std::array<bool, max_player_slots + 1> recorded_slots{};
+    for (auto entry = tracker.compass_robots.rbegin(); entry != tracker.compass_robots.rend(); ++entry)
+    {
+      recorded_slots[entry->slot] = true;
+      sample_robot(entry->slot);
+    }
+
+    // Les robots déjà présents au premier relevé complètent les apparitions enregistrées.
+    for (std::size_t index = 1; index < tracker.slots.size(); ++index)
+    {
+      if (!recorded_slots[index])
+      {
+        sample_robot(index);
       }
     }
+    tracker.compass.unavailable = tracker.compass.count == 0 && has_unavailable_robot;
   }
 
   void orient_compass(float yaw)
@@ -482,7 +514,7 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   if (needs_sample)
   {
     const int max_clients = engine->get_max_clients();
-    if (max_clients <= 0 || max_clients > 256)
+    if (max_clients <= 0 || max_clients > max_player_slots)
     {
       tracker = {};
       return;
