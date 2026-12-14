@@ -4,9 +4,11 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <string_view>
 
 namespace
 {
@@ -71,6 +73,65 @@ namespace
 
   spawn_tracker tracker;
 
+  bool parse_decimal(std::string_view text, unsigned& value)
+  {
+    if (text.empty())
+    {
+      return false;
+    }
+
+    const auto* end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, value);
+    return result.ec == std::errc{} && result.ptr == end;
+  }
+
+  bool local_server_address(std::string_view address)
+  {
+    if (address == "::1" || address == "[::1]")
+    {
+      return true;
+    }
+
+    const auto colon = address.rfind(':');
+    if (colon != std::string_view::npos)
+    {
+      unsigned port = 0;
+      if (!parse_decimal(address.substr(colon + 1), port) || port == 0 || port > 65535)
+      {
+        return false;
+      }
+      address = address.substr(0, colon);
+    }
+    if (address == "[::1]")
+    {
+      return true;
+    }
+
+    std::array<unsigned, 4> octets{};
+    for (std::size_t index = 0; index < octets.size(); ++index)
+    {
+      const auto dot = address.find('.');
+      const bool last_octet = index + 1 == octets.size();
+      const auto part = address.substr(0, dot);
+      if (last_octet != (dot == std::string_view::npos) || part.size() > 3 ||
+          (part.size() > 1 && part.front() == '0') ||
+          !parse_decimal(part, octets[index]) || octets[index] > 255)
+      {
+        return false;
+      }
+      if (!last_octet)
+      {
+        address.remove_prefix(dot + 1);
+      }
+    }
+
+    const auto first = octets[0];
+    const auto second = octets[1];
+    return first == 127 || first == 10 ||
+           (first == 172 && second >= 16 && second <= 31) ||
+           (first == 192 && second == 168);
+  }
+
   i_net_channel_info* local_connection()
   {
     auto* engine = g_interfaces.m_engine;
@@ -80,7 +141,18 @@ namespace
     }
 
     auto* connection = engine->get_net_channel_info();
-    return connection && connection->IsLoopback() && !connection->IsPlayback() ? connection : nullptr;
+    if (!connection || connection->IsPlayback())
+    {
+      return nullptr;
+    }
+    if (connection->IsLoopback())
+    {
+      return connection;
+    }
+
+    // Un serveur dédié local utilise une connexion IP normale.
+    const auto* address = connection->GetAddress();
+    return address && local_server_address(address) ? connection : nullptr;
   }
 
   bool matches_wave(const mvm_hud::wave_snapshot& wave)
