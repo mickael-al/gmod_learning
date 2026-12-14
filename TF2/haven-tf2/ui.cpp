@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <initializer_list>
+#include <numbers>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -622,6 +624,66 @@ void draw_spawn_journal(c_ui::draw_t& draw, const box_t& area, float row_height,
   }
 }
 
+void draw_spawn_compass(c_ui::draw_t& draw, const box_t& area, float row_height, bool compact, int alpha)
+{
+  const auto target = mvm_hud::spawn_compass();
+  const color foreground(239, 248, 251, alpha);
+  const color accent(128, 226, 239, alpha);
+  const color muted(166, 182, 191, alpha);
+  const color ring(85, 117, 129, alpha);
+  const vector_2d center{area.m_x + 33.f, area.m_y + area.m_h * 0.5f};
+  constexpr float radius = 21.f;
+  constexpr int segments = 28;
+  constexpr float angle_step = 2.f * std::numbers::pi_v<float> / segments;
+
+  draw.filled_rect(area, {24, 37, 43, alpha});
+  draw.filled_rect({area.m_x, area.m_y, area.m_w, 1.f}, {69, 105, 118, alpha});
+  draw.filled_rect({area.m_x + 64.f, area.m_y + 7.f, 1.f, area.m_h - 14.f}, {56, 83, 94, alpha});
+  vector_2d previous{center.m_x + radius, center.m_y};
+  for (int segment = 1; segment <= segments; ++segment)
+  {
+    const float angle = angle_step * static_cast<float>(segment);
+    const vector_2d next{center.m_x + std::cos(angle) * radius, center.m_y + std::sin(angle) * radius};
+    c_render::line(previous, next, ring);
+    previous = next;
+  }
+  c_render::line({center.m_x - radius, center.m_y}, {center.m_x - radius + 4.f, center.m_y}, ring);
+  c_render::line({center.m_x + radius - 4.f, center.m_y}, {center.m_x + radius, center.m_y}, ring);
+  c_render::line({center.m_x, center.m_y + radius - 4.f}, {center.m_x, center.m_y + radius}, ring);
+  c_render::line({center.m_x, center.m_y - radius - 3.f}, {center.m_x, center.m_y - radius + 4.f}, foreground);
+
+  draw.filled_rect({center.m_x - 1.f, center.m_y - 1.f, 3.f, 3.f}, target.has_bearing ? accent : ring);
+  if (target.has_bearing)
+  {
+    const vector_2d forward{std::sin(target.bearing), -std::cos(target.bearing)};
+    const vector_2d tip{center.m_x + forward.m_x * 16.f, center.m_y + forward.m_y * 16.f};
+    const vector_2d neck{center.m_x + forward.m_x * 9.f, center.m_y + forward.m_y * 9.f};
+    c_render::line(center, tip, accent);
+    c_render::line(tip, {neck.m_x - forward.m_y * 4.f, neck.m_y + forward.m_x * 4.f}, accent);
+    c_render::line(tip, {neck.m_x + forward.m_y * 4.f, neck.m_y - forward.m_x * 4.f}, accent);
+  }
+
+  const float x = area.m_x + 73.f;
+  const float y = area.m_y + 5.f;
+  const float width = area.m_w - 81.f;
+  const auto name = target.count > 0 ? clip_mission_line(target.name.data(), draw, width) : "Aucune cible";
+  const auto count = "Pile " + std::to_string(target.count);
+  draw.text(draw.fonts.main, {x, y}, "Boussole", muted, text_align_left);
+  draw.text(draw.fonts.main, {x, y + row_height}, name.c_str(), target.count > 0 ? accent : muted, text_align_left);
+  if (target.count == 0)
+  {
+    draw.text(draw.fonts.main, {x, y + 2.f * row_height}, count.c_str(), muted, text_align_left);
+    return;
+  }
+
+  const auto health = std::to_string(target.health) + " PV";
+  const float count_x = compact ? x : x + draw.get_text_size(health.c_str(), draw.fonts.main).m_x + 18.f;
+  const float status_y = y + 2.f * row_height;
+  draw.text(draw.fonts.main, {x, status_y}, health.c_str(), {170, 234, 187, alpha}, text_align_left);
+  draw.text(draw.fonts.main, {count_x, status_y + (compact ? row_height : 0.f)},
+            count.c_str(), foreground, text_align_left);
+}
+
 bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& panel,
                    mvm_plan_view& view, int alpha, bool read_keys,
                    std::chrono::steady_clock::time_point time_origin)
@@ -658,8 +720,14 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
     return false;
   }
 
-  constexpr float journal_gap = 6.f;
-  const float journal_room = panel_height - panel_padding - 2.f * row_height - journal_gap;
+  constexpr float footer_gap = 6.f;
+  const bool compact_compass = columns.width < 265.f;
+  const float compass_height = (compact_compass ? 4.f : 3.f) * row_height + 8.f;
+  const float footer_room = panel_height - panel_padding - 2.f * row_height;
+  const bool show_compass = !view.whole_wave && has_pair &&
+                            footer_room >= 2.f * footer_gap + 2.f * row_height + compass_height;
+  const float compass_block = show_compass ? footer_gap + compass_height : 0.f;
+  const float journal_room = footer_room - compass_block - footer_gap;
   const bool show_journal = !view.whole_wave && has_pair && journal_room >= 2.f * row_height;
   float journal_height = 0.f;
   bool stacked_journal = false;
@@ -672,10 +740,11 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
     const auto recent = mvm_hud::spawn_journal();
     journal = recent.last((std::min)(recent.size(), max_rows / rows_per_entry));
     const auto text_rows = (std::max)(std::size_t{1}, journal.size() * rows_per_entry);
-    journal_height = journal_gap + static_cast<float>(1 + text_rows) * row_height;
+    journal_height = footer_gap + static_cast<float>(1 + text_rows) * row_height;
   }
 
-  const auto capacity = static_cast<std::size_t>((panel_height - panel_padding - journal_height) / row_height);
+  const auto capacity = static_cast<std::size_t>(
+    (panel_height - panel_padding - journal_height - compass_block) / row_height);
   const std::span<const mvm_plan_line> lines = view.lines;
   mvm_plan_pages first_group{lines, capacity};
   mvm_plan_pages second_group;
@@ -703,7 +772,7 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   const std::array page_rows = {first_group.at(view.page), second_group.at(view.page)};
   area.m_w = panel_width;
   area.m_h = panel_padding + static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height +
-             journal_height;
+             journal_height + compass_block;
   window.paint();
 
   const float x = area.m_x + 12.f;
@@ -843,8 +912,13 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   }
   if (show_journal)
   {
-    draw_spawn_journal(draw, {x, y + journal_gap, columns.width, journal_height - journal_gap},
+    draw_spawn_journal(draw, {x, y + footer_gap, columns.width, journal_height - footer_gap},
                        row_height, journal, time_origin, stacked_journal, alpha);
+  }
+  if (show_compass)
+  {
+    draw_spawn_compass(draw, {x, y + journal_height + footer_gap, columns.width, compass_height},
+                       row_height, compact_compass, alpha);
   }
   return true;
 }

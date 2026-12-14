@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
+#include <numbers>
 
 namespace
 {
@@ -22,6 +24,7 @@ namespace
     int last_counter = -1;
     int player_class = 0;
     bool giant = false;
+    bool confirms_alive = false;
     clock_type::time_point pending_until{};
   };
 
@@ -30,6 +33,14 @@ namespace
     vector position;
     std::array<char, 32> name{};
     clock_type::time_point expires;
+  };
+
+  struct tracked_robot
+  {
+    std::size_t slot;
+    int user_id;
+    int spawn_counter;
+    std::array<char, 32> name;
   };
 
   struct spawn_tracker
@@ -50,6 +61,9 @@ namespace
     std::vector<world_marker> markers;
     std::array<mvm_hud::spawn_journal_entry, 5> journal{};
     std::size_t journal_size = 0;
+    std::vector<tracked_robot> compass_robots;
+    mvm_hud::compass_target compass;
+    vector compass_origin;
   };
 
   spawn_tracker tracker;
@@ -130,6 +144,7 @@ namespace
     {
       const auto slot = static_cast<int>(index);
       auto& previous = tracker.slots[index];
+      previous.confirms_alive = false;
       player_info_t info{};
       if (!g_interfaces.m_engine->get_player_info(slot, &info) || info.m_user_id <= 0 ||
           !info.m_fake_player || info.m_is_hltv || info.m_is_replay)
@@ -164,9 +179,70 @@ namespace
         }
       }
 
+      previous.confirms_alive = sample.alive_invader;
       previous.player_class = sample.alive_invader ? sample.player_class : 0;
       previous.giant = sample.giant;
     }
+  }
+
+  void prune_compass_robots()
+  {
+    std::erase_if(tracker.compass_robots, [](const tracked_robot& robot)
+    {
+      if (robot.slot >= tracker.slots.size())
+      {
+        return true;
+      }
+
+      const auto& slot = tracker.slots[robot.slot];
+      return !slot.confirms_alive || slot.user_id != robot.user_id ||
+             slot.last_counter != robot.spawn_counter;
+    });
+  }
+
+  void sample_compass_target()
+  {
+    tracker.compass = {};
+    while (!tracker.compass_robots.empty())
+    {
+      const auto& tracked = tracker.compass_robots.back();
+      auto* robot = g_interfaces.m_entity_list->get_entity<c_base_entity>(static_cast<int>(tracked.slot));
+      const int health = robot ? robot->get_health() : 0;
+      if (health > 0)
+      {
+        tracker.compass.name = tracked.name;
+        tracker.compass.health = health;
+        tracker.compass.count = tracker.compass_robots.size();
+        tracker.compass_origin = robot->get_abs_origin();
+        return;
+      }
+
+      tracker.compass_robots.pop_back();
+    }
+  }
+
+  void orient_compass(float yaw)
+  {
+    tracker.compass.has_bearing = false;
+    if (tracker.compass.count == 0)
+    {
+      return;
+    }
+
+    const vector player = g_cl.m_local->get_abs_origin();
+    const float dx = tracker.compass_origin.m_x - player.m_x;
+    const float dy = tracker.compass_origin.m_y - player.m_y;
+    if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(yaw) ||
+        (dx == 0.f && dy == 0.f))
+    {
+      return;
+    }
+
+    constexpr float pi = std::numbers::pi_v<float>;
+    const float view_bearing = yaw * (pi / 180.f);
+    // Le lacet Source tourne vers la gauche quand il augmente.
+    tracker.compass.bearing = std::remainder(view_bearing - std::atan2(dy, dx), 2.f * pi);
+    tracker.compass.has_bearing = true;
   }
 
   void mark_spawns(const vector& camera, int width, int height, clock_type::time_point now)
@@ -213,6 +289,7 @@ namespace
       tracker.journal[tracker.journal_size++] = {
         now, marker.name, origin.m_x, origin.m_y, origin.m_z, previous.giant
       };
+      tracker.compass_robots.push_back({index, previous.user_id, previous.last_counter, marker.name});
       previous.pending_until = {};
       added_marker = true;
     }
@@ -273,6 +350,11 @@ std::span<const mvm_hud::spawn_journal_entry> mvm_hud::spawn_journal()
   return {tracker.journal.data(), tracker.journal_size};
 }
 
+mvm_hud::compass_target mvm_hud::spawn_compass()
+{
+  return tracker.compass;
+}
+
 void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock_type::time_point now)
 {
   const auto connection = wave.has_composition && wave.current > 0 ? local_connection() : nullptr;
@@ -302,6 +384,8 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   {
     tracker.observations.clear();
     tracker.journal_size = 0;
+    tracker.compass_robots.clear();
+    tracker.compass = {};
     clear_markers();
     if (remaining_refilled && !wave.between_waves)
     {
@@ -328,17 +412,19 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
 
     tracker.slots.resize(static_cast<std::size_t>(max_clients) + 1);
     sample_spawns(now);
+    prune_compass_robots();
     tracker.next_sample = now + sample_period;
   }
 
   if (!enabled || !wave.has_activity || !g_interfaces.m_client || !g_interfaces.m_engine_trace || !g_cl.m_local)
   {
+    tracker.compass = {};
     clear_markers();
     return;
   }
 
   std::erase_if(tracker.markers, [now](const world_marker& marker) { return marker.expires <= now; });
-  if (!needs_sample && tracker.markers.empty())
+  if (!needs_sample && tracker.markers.empty() && tracker.compass_robots.empty())
   {
     return;
   }
@@ -347,15 +433,22 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   int width = 0;
   int height = 0;
   engine->get_screen_size(width, height);
-  if (width <= 0 || height <= 0 || !g_interfaces.m_client->get_player_view(view))
+  const bool has_view = width > 0 && height > 0 && g_interfaces.m_client->get_player_view(view);
+  if (needs_sample)
   {
+    if (has_view)
+    {
+      mark_spawns(view.m_origin, width, height, now);
+    }
+    sample_compass_target();
+  }
+  if (!has_view)
+  {
+    tracker.compass.has_bearing = false;
     return;
   }
 
-  if (needs_sample)
-  {
-    mark_spawns(view.m_origin, width, height, now);
-  }
+  orient_compass(view.m_angles.m_y);
   for (const auto& marker : tracker.markers)
   {
     draw_marker(marker, view.m_origin, width, height, now);
