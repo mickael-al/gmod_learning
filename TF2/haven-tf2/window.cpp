@@ -62,20 +62,32 @@ void c_window::paint(bool draw_background) {
   this->paint_children();
 }
 
+box_t c_window::resize_handle() const {
+  const auto& area = this->m_area;
+  constexpr float handle_size = 14.f;
+  const float width = (std::min)(area.m_w, handle_size);
+  const float height = (std::min)(area.m_h, handle_size);
+  return {area.m_x + area.m_w - width, area.m_y + area.m_h - height, width, height};
+}
+
 void c_window::update() {
   auto& area = this->m_area;
   const box_t title{area.m_x, area.m_y, area.m_w, title_height};
+  const auto mouse = g_input.m_mouse_pos;
   const bool pressed = g_input.key_pressed(VK_LBUTTON);
   if (!g_input.key_down(VK_LBUTTON)) {
     this->cancel_drag();
-  } else if (pressed && g_input.hovering(title)) {
-    this->dragging_ = true;
-    this->drag_offset_ = {g_input.m_mouse_pos.m_x - area.m_x, g_input.m_mouse_pos.m_y - area.m_y};
+  } else if (pressed) {
+    if (g_input.hovering(this->resize_handle())) {
+      this->pointer_action_ = pointer_action::resize;
+      this->pointer_offset_ = {mouse.m_x - area.m_x - area.m_w, mouse.m_y - area.m_y - area.m_h};
+    } else if (g_input.hovering(title)) {
+      this->pointer_action_ = pointer_action::move;
+      this->pointer_offset_ = {mouse.m_x - area.m_x, mouse.m_y - area.m_y};
+    }
   }
 
-  if (this->dragging_) {
-    const auto x = g_input.m_mouse_pos.m_x - this->drag_offset_.m_x;
-    const auto y = g_input.m_mouse_pos.m_y - this->drag_offset_.m_y;
+  if (this->pointer_action_ != pointer_action::none) {
     int width = 0;
     int height = 0;
     if (g_interfaces.m_engine) {
@@ -83,14 +95,31 @@ void c_window::update() {
     }
 
     constexpr float margin = 12.f;
-    if (width > 0 && height > 0) {
-      const auto max_x = (std::max)(0.f, static_cast<float>(width) - area.m_w - margin);
-      const auto max_y = (std::max)(0.f, static_cast<float>(height) - area.m_h - margin);
-      area.m_x = std::clamp(x, 0.f, max_x);
-      area.m_y = std::clamp(y, 0.f, max_y);
-    } else {
-      area.m_x = (std::max)(x, 0.f);
-      area.m_y = (std::max)(y, 0.f);
+    const auto x = mouse.m_x - this->pointer_offset_.m_x;
+    const auto y = mouse.m_y - this->pointer_offset_.m_y;
+    const bool has_viewport = width > 0 && height > 0;
+    if (this->pointer_action_ == pointer_action::move) {
+      if (has_viewport) {
+        const auto max_x = (std::max)(0.f, static_cast<float>(width) - area.m_w - margin);
+        const auto max_y = (std::max)(0.f, static_cast<float>(height) - area.m_h - margin);
+        area.m_x = std::clamp(x, 0.f, max_x);
+        area.m_y = std::clamp(y, 0.f, max_y);
+      } else {
+        area.m_x = (std::max)(x, 0.f);
+        area.m_y = (std::max)(y, 0.f);
+      }
+    } else if (!pressed && (x - area.m_x != area.m_w || y - area.m_y != area.m_h)) {
+      constexpr float min_width = 220.f;
+      constexpr float min_height = 155.f;
+      auto new_width = (std::max)(min_width, x - area.m_x);
+      auto new_height = (std::max)(min_height, y - area.m_y);
+      if (has_viewport) {
+        const auto max_width = (std::max)(1.f, static_cast<float>(width) - area.m_x - margin);
+        const auto max_height = (std::max)(1.f, static_cast<float>(height) - area.m_y - margin);
+        new_width = (std::min)(new_width, max_width);
+        new_height = (std::min)(new_height, max_height);
+      }
+      this->preferred_size_ = {new_width, new_height};
     }
   }
 

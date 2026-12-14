@@ -355,6 +355,47 @@ void append_plan_text(std::string& cell, std::string_view text)
   }
 }
 
+void append_plan_note(std::string& cell, std::string_view note, bool filtered)
+{
+  if (!filtered)
+  {
+    append_plan_text(cell, note);
+    return;
+  }
+
+  constexpr std::string_view keywords[] = {
+    "flank", "top right", "spawn", "main", "left", "batebot", "gatebot",
+    "arrivee", "arriv\xc3\xa9" "e", "arriv\xc3\x89" "e"
+  };
+  while (!note.empty())
+  {
+    const auto newline = note.find('\n');
+    const auto line = note.substr(0, newline);
+    std::string lower(line);
+    for (auto& ch : lower)
+    {
+      if (ch >= 'A' && ch <= 'Z')
+      {
+        ch = static_cast<char>(ch - 'A' + 'a');
+      }
+    }
+
+    if (std::ranges::any_of(keywords, [&lower](std::string_view keyword)
+        {
+          return lower.find(keyword) != std::string::npos;
+        }))
+    {
+      append_plan_text(cell, line);
+    }
+
+    if (newline == std::string_view::npos)
+    {
+      break;
+    }
+    note.remove_prefix(newline + 1);
+  }
+}
+
 std::string plan_values(std::initializer_list<std::string_view> values)
 {
   if (std::ranges::none_of(values, [](const auto value) { return !value.empty() && value != "-"; }))
@@ -375,7 +416,8 @@ std::string plan_values(std::initializer_list<std::string_view> values)
 }
 
 void add_plan_lot(std::vector<mvm_plan_line>& lines, const c_ui::draw_t& draw,
-                  const mvm_plan_columns& columns, int group, const mvm_hud::mission_lot_summary& lot)
+                  const mvm_plan_columns& columns, int group, const mvm_hud::mission_lot_summary& lot,
+                  bool filter_notes)
 {
   const bool wide = columns.count == plan_columns;
   const auto counts = plan_values({lot.batch, lot.max_active, lot.total});
@@ -409,17 +451,20 @@ void add_plan_lot(std::vector<mvm_plan_line>& lines, const c_ui::draw_t& draw,
     {
       for (const auto note : unit->notes)
       {
-        append_plan_text(notes, note);
+        append_plan_note(notes, note, filter_notes);
       }
     }
     if (index == 0)
     {
       for (const auto note : lot.notes)
       {
-        append_plan_text(notes, note);
+        append_plan_note(notes, note, filter_notes);
       }
     }
-    add_plan_cells(lines, draw, columns, group, cells);
+    if (unit || !counts.empty() || !notes.empty())
+    {
+      add_plan_cells(lines, draw, columns, group, cells);
+    }
   }
 }
 
@@ -465,9 +510,11 @@ std::string plan_overlap_caption(std::span<const std::string_view> groups)
 struct mvm_plan_view
 {
   bool whole_wave = false;
+  bool filter_notes = true;
   std::size_t page = 0;
   float wrapped_width = 0.f;
   bool wrapped_whole_wave = false;
+  bool wrapped_filter_notes = true;
   std::vector<mvm_hud::mission_group_summary> source;
   std::vector<std::string> diagnostics;
   std::string overlap;
@@ -479,6 +526,7 @@ struct mvm_plan_view
             const mvm_plan_columns& columns)
   {
     if (wrapped_width == columns.width && wrapped_whole_wave == whole_wave &&
+        wrapped_filter_notes == filter_notes &&
         std::ranges::equal(source, groups) && diagnostics == details && overlap == overlap_caption)
     {
       return;
@@ -489,6 +537,7 @@ struct mvm_plan_view
     }
     wrapped_width = columns.width;
     wrapped_whole_wave = whole_wave;
+    wrapped_filter_notes = filter_notes;
     source.assign(groups.begin(), groups.end());
     diagnostics = details;
     overlap = overlap_caption;
@@ -502,7 +551,7 @@ struct mvm_plan_view
       group_labels.push_back(plan_group_caption(group, whole_wave));
       for (const auto& lot : group.lots)
       {
-        add_plan_lot(lines, draw, columns, row, lot);
+        add_plan_lot(lines, draw, columns, row, lot, filter_notes);
       }
       if (!group.notes.empty() || group.lots.empty())
       {
@@ -516,9 +565,12 @@ struct mvm_plan_view
         }
         for (const auto note : group.notes)
         {
-          append_plan_text(cells[columns.notes_column()], note);
+          append_plan_note(cells[columns.notes_column()], note, filter_notes);
         }
-        add_plan_cells(lines, draw, columns, row, cells);
+        if (group.lots.empty() || !cells[columns.notes_column()].empty())
+        {
+          add_plan_cells(lines, draw, columns, row, cells);
+        }
       }
 
       auto label = group_labels.back();
@@ -693,6 +745,34 @@ void draw_spawn_compass(c_ui::draw_t& draw, const box_t& area, float row_height,
             count.c_str(), foreground, text_align_left);
 }
 
+vector_2d fit_window_size(const c_window& window, vector_2d natural_size)
+{
+  const auto preferred = window.preferred_size();
+  vector_2d size{preferred.m_x > 0.f ? preferred.m_x : natural_size.m_x,
+                 preferred.m_y > 0.f ? preferred.m_y : natural_size.m_y};
+  if (!g_interfaces.m_engine)
+  {
+    return size;
+  }
+
+  int width = 0;
+  int height = 0;
+  g_interfaces.m_engine->get_screen_size(width, height);
+  const auto& area = window.m_area;
+  constexpr float margin = 12.f;
+  if (width > 0)
+  {
+    const auto available = (std::max)(0.f, static_cast<float>(width) - area.m_x - margin);
+    size.m_x = (std::min)(size.m_x, available);
+  }
+  if (height > 0)
+  {
+    const auto available = (std::max)(0.f, static_cast<float>(height) - area.m_y - margin);
+    size.m_y = size.m_y > 0.f ? (std::min)(size.m_y, available) : available;
+  }
+  return size;
+}
+
 bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& panel,
                    mvm_plan_view& view, int alpha, bool read_keys,
                    std::chrono::steady_clock::time_point time_origin)
@@ -707,12 +787,10 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
     return false;
   }
 
-  int screen_width = 0;
-  int screen_height = 0;
-  g_interfaces.m_engine->get_screen_size(screen_width, screen_height);
   auto& area = window.m_area;
-  const float panel_width = (std::min)(824.f, static_cast<float>(screen_width) - area.m_x - 12.f);
-  const float panel_height = static_cast<float>(screen_height) - area.m_y - 12.f;
+  const auto size = fit_window_size(window, {824.f, 0.f});
+  const float panel_width = size.m_x;
+  const float panel_height = size.m_y;
   const float row_height = (std::max)(16.f, draw.get_text_size("Aj", draw.fonts.main).m_y + 3.f);
   const float header_top = 66.f;
   const float inset = 12.f;
@@ -784,8 +862,9 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
 
   const std::array page_rows = {first_group.at(view.page), second_group.at(view.page)};
   const float data_height = static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height;
+  const float content_height = panel_padding + data_height + journal_height + compass_block;
   area.m_w = panel_width;
-  area.m_h = panel_padding + data_height + journal_height + compass_block;
+  area.m_h = window.preferred_size().m_y > 0.f ? panel_height : content_height;
 
   const float x = area.m_x + inset;
   window.paint(groups.empty());
@@ -793,12 +872,12 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   {
     const color background(25, 27, 27, alpha);
     const float top = area.m_y + header_top;
-    const float bottom = area.m_y + area.m_h - bottom_padding;
+    const float bottom = area.m_y + content_height - bottom_padding;
     draw.filled_rect({area.m_x, area.m_y + c_window::title_height, area.m_w,
                       header_top - c_window::title_height}, background);
     draw.filled_rect({area.m_x, top, inset, bottom - top}, background);
     draw.filled_rect({x + columns.width, top, inset, bottom - top}, background);
-    draw.filled_rect({area.m_x, bottom, area.m_w, bottom_padding}, background);
+    draw.filled_rect({area.m_x, bottom, area.m_w, area.m_y + area.m_h - bottom}, background);
     const float table_end = area.m_y + data_top + data_height;
     if (show_journal)
     {
@@ -848,7 +927,17 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
     }
   }
 
-  auto navigation = std::string(view.whole_wave ? "F7 Actuelle / suivante" : "F7 Toute la vague");
+  const bool short_navigation = columns.width < 450.f;
+  auto navigation = std::string(short_navigation ? "F7" :
+                                view.whole_wave ? "F7 Actuelle / suivante" : "F7 Toute la vague");
+  if (short_navigation)
+  {
+    navigation += view.filter_notes ? " | F8 Filtre" : " | F8 Tout";
+  }
+  else
+  {
+    navigation += view.filter_notes ? "  |  F8 Notes filtrees" : "  |  F8 Toutes notes";
+  }
   if (page_count > 1)
   {
     navigation += "  |  PgUp/PgDn  " + std::to_string(view.page + 1) + "/" + std::to_string(page_count);
@@ -985,20 +1074,20 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   const auto& schedule = panel.schedule;
   const int plan_rows = schedule.title.empty() ? 0 : schedule.catalog_error.empty() ? 1 : 2;
   const float plan_height = row_height * plan_rows + (plan_rows > 0 ? 4.f : 0.f);
-  area.m_w = overview_width;
-  if (g_interfaces.m_engine)
+  const float content_height = 63.f + plan_height + enemy_height +
+                               (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
+  const auto size = fit_window_size(window, {overview_width, content_height});
+  area.m_w = size.m_x;
+  area.m_h = size.m_y;
+  if (area.m_w <= 24.f || area.m_h < c_window::title_height)
   {
-    int screen_width = 0;
-    int screen_height = 0;
-    g_interfaces.m_engine->get_screen_size(screen_width, screen_height);
-    const float available = static_cast<float>(screen_width) - area.m_x - 12.f;
-    if (available > 24.f)
-    {
-      area.m_w = (std::min)(area.m_w, available);
-    }
+    return;
   }
-  area.m_h = 63.f + plan_height + enemy_height + (support_rows > 0 ? 20.f + support_rows * row_height : 0.f);
   window.paint();
+  if (area.m_h < 52.f)
+  {
+    return;
+  }
 
   const float x = area.m_x + 12.f;
   const float width = area.m_w - 24.f;
@@ -1006,6 +1095,13 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   const color muted(190, 197, 200, alpha);
   const color giant(238, 195, 126, alpha);
   const color arrival(117, 212, 231, alpha);
+  const auto draw_row = [&](float row_x, float y, const char* text, color ink)
+  {
+    if (y + row_height <= area.m_y + area.m_h)
+    {
+      draw.text(draw.fonts.main, {row_x, y}, text, ink, text_align_left);
+    }
+  };
 
   const auto heading = wave_heading(wave, schedule.wave_label);
   draw.text(draw.fonts.title, {x, area.m_y + 25.f}, heading.c_str(), foreground, text_align_left);
@@ -1034,21 +1130,19 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   {
     const auto mission = clip_mission_line(std::string(schedule.title) + " - " +
                                           std::string(schedule.difficulty), draw, width);
-    draw.text(draw.fonts.main, {x, plan_y}, mission.c_str(), muted, text_align_left);
+    draw_row(x, plan_y, mission.c_str(), muted);
 
     if (!schedule.catalog_error.empty())
     {
       const auto error = clip_mission_line(schedule.catalog_error, draw, width);
-      draw.text(draw.fonts.main, {x, plan_y + row_height}, error.c_str(), arrival, text_align_left);
+      draw_row(x, plan_y + row_height, error.c_str(), arrival);
     }
   }
 
   const float enemy_y = plan_y + plan_height;
   if (!wave.has_composition || displayed_enemies == 0)
   {
-    draw.text(draw.fonts.main, {x, enemy_y},
-              wave.has_composition ? "Aucun ennemi restant" : "Detail indisponible",
-              muted, text_align_left);
+    draw_row(x, enemy_y, wave.has_composition ? "Aucun ennemi restant" : "Detail indisponible", muted);
   }
 
   const float column_width = width / static_cast<float>(columns);
@@ -1065,8 +1159,7 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
     const bool just_arrived = group == arrived_group;
     if (group_names[group])
     {
-      draw.text(draw.fonts.main, {x, group_y}, group_names[group], just_arrived ? arrival : muted,
-                text_align_left);
+      draw_row(x, group_y, group_names[group], just_arrived ? arrival : muted);
       group_y += row_height;
     }
 
@@ -1088,10 +1181,9 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
       std::ranges::replace(label, '_', ' ');
       const auto fitted = clip_mission_line(label, draw, column_width - 6.f);
 
-      draw.text(draw.fonts.main,
-                {x + static_cast<float>(index % columns) * column_width,
-                 group_y + static_cast<float>(index / columns) * row_height},
-                fitted.c_str(), just_arrived ? arrival : (enemy.giant ? giant : foreground), text_align_left);
+      draw_row(x + static_cast<float>(index % columns) * column_width,
+               group_y + static_cast<float>(index / columns) * row_height,
+               fitted.c_str(), just_arrived ? arrival : (enemy.giant ? giant : foreground));
     }
     group_y += grid_rows(rows.size(), columns) * row_height;
   }
@@ -1099,17 +1191,16 @@ void draw_mvm_panel(c_ui::draw_t& draw, c_window& window, const mvm_panel_state&
   if (!wave.support.empty())
   {
     const float support_y = enemy_y + enemy_height + 3.f;
-    draw.text(draw.fonts.main, {x, support_y}, "Soutien", muted, text_align_left);
+    draw_row(x, support_y, "Soutien", muted);
     for (std::size_t index = 0; index < wave.support.size(); ++index)
     {
       char label[64]{};
       std::snprintf(label, sizeof(label), "%.*s", name_limit, wave.support[index].c_str());
       std::ranges::replace(label, '_', ' ');
       const auto fitted = clip_mission_line(label, draw, column_width - 6.f);
-      draw.text(draw.fonts.main,
-                {x + static_cast<float>(index % columns) * column_width,
-                 support_y + (static_cast<float>(index / columns) + 1.f) * row_height},
-                fitted.c_str(), foreground, text_align_left);
+      draw_row(x + static_cast<float>(index % columns) * column_width,
+               support_y + (static_cast<float>(index / columns) + 1.f) * row_height,
+               fitted.c_str(), foreground);
     }
   }
 }
@@ -1192,6 +1283,11 @@ void c_ui::on_paint() {
   static auto next_wave_read = now;
   static mvm_panel_state panel;
   static mvm_plan_view plan;
+  if (this->m_open && focused && g_input.key_pressed(VK_F8))
+  {
+    plan.filter_notes = !plan.filter_notes;
+    plan.page = 0;
+  }
   if (!this->m_open)
   {
     plan.whole_wave = false;
@@ -1259,18 +1355,36 @@ void c_ui::on_paint() {
   else
   {
     plan.whole_wave = false;
-    window.m_area.m_w = overview_width;
-    window.m_area.m_h = 66.f;
-    window.paint();
-
-    const auto& area = window.m_area;
-    this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
-                      bot_count_text(now), {255, 255, 255, alpha}, text_align_left);
+    const auto size = fit_window_size(window, {overview_width, 66.f});
+    auto& area = window.m_area;
+    area.m_w = size.m_x;
+    area.m_h = size.m_y;
+    if (area.m_w > 24.f && area.m_h >= c_window::title_height)
+    {
+      window.paint();
+      if (area.m_h >= 50.f)
+      {
+        const auto text = clip_mission_line(bot_count_text(now), this->m_draw, area.m_w - 24.f);
+        this->m_draw.text(this->m_draw.fonts.main, {area.m_x + 12.f, area.m_y + 30.f},
+                          text.c_str(), {255, 255, 255, alpha}, text_align_left);
+      }
+    }
   }
 
   if (show_pointer)
   {
-    this->m_draw.outlined_rect(window.m_area, {117, 212, 231, alpha});
+    const color resize_ink(117, 212, 231, alpha);
+    this->m_draw.outlined_rect(window.m_area, resize_ink);
+    const auto handle = window.resize_handle();
+    const auto right = handle.m_x + handle.m_w - 3.f;
+    const auto bottom = handle.m_y + handle.m_h - 3.f;
+    for (const float length : {5.f, 9.f})
+    {
+      if (handle.m_w >= length + 3.f && handle.m_h >= length + 3.f)
+      {
+        c_render::line({right - length, bottom}, {right, bottom - length}, resize_ink);
+      }
+    }
     const auto mouse = g_input.m_mouse_pos;
     const color ink(255, 255, 255, 255);
     c_render::line(mouse, {mouse.m_x, mouse.m_y + 12.f}, ink);

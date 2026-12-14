@@ -2,8 +2,9 @@
 
 class c_window : public c_base_control
 {
-    bool dragging_ = false;
-    vector_2d drag_offset_ = {0, 0}, padding_ = {0, 0};
+    enum class pointer_action { none, move, resize };
+    pointer_action pointer_action_ = pointer_action::none;
+    vector_2d pointer_offset_ = {0, 0}, preferred_size_ = {0, 0}, padding_ = {0, 0};
     int selected_tab_ = 0;
     box_t item_area_ = {0, 0, 0}, tab_area_ = {0, 0, 0}, title_area_ = {0, 0, 0};
 
@@ -21,6 +22,8 @@ public:
     void paint() override;
     void paint(bool draw_background);
     void update() override;
-    void cancel_drag() { dragging_ = false; }
+    void cancel_drag() { pointer_action_ = pointer_action::none; }
+    vector_2d preferred_size() const { return preferred_size_; }
+    box_t resize_handle() const;
     std::shared_ptr<c_tab> add_tab(const char* name);
 };
