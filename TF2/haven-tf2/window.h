@@ -11,12 +11,15 @@ class c_window : public c_base_control
     void update_children();
 
 public:
+    static constexpr float title_height = 17.f;
+
     std::deque<std::shared_ptr<c_tab>> m_tabs = {};
     float m_last_click_time = 0.f;
 
     c_window(const char* name, box_t area);
 
     void paint() override;
+    void paint(bool draw_background);
     void update() override;
     std::shared_ptr<c_tab> add_tab(const char* name);
 };

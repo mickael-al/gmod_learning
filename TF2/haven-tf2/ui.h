@@ -40,6 +40,7 @@ public:
         m_binds.push_back(value);
     }
     float m_fade = 1.f;
+    float opacity() const { return 0.60f * m_fade; }
     color m_theme = {0x61, 0xBA, 0x3B};
     
     c_base_control* m_focused_control;

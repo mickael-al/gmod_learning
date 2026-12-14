@@ -8,8 +8,14 @@ c_window::c_window(const char* name, box_t area) {
 }
 
 void c_window::paint() {
+  this->paint(true);
+}
+
+void c_window::paint(bool draw_background) {
+  const float opacity = g_ui.opacity();
+
   // set our areas.
-  this->title_area_ = {this->m_area.m_x, this->m_area.m_y, this->m_area.m_w, 17};
+  this->title_area_ = {this->m_area.m_x, this->m_area.m_y, this->m_area.m_w, title_height};
 
   // align with left side.
   this->tab_area_ = {this->m_area.m_x, this->title_area_.m_y + (this->title_area_.m_h), 70,
@@ -20,7 +26,10 @@ void c_window::paint() {
                       this->m_area.m_w - (this->tab_area_.m_w), this->tab_area_.m_h};
 
   // background.
-  g_ui.m_draw.filled_rect(this->m_area, color(25, 27, 27, 255 * g_ui.m_fade));
+  if (draw_background && this->m_area.m_h > title_height) {
+    g_ui.m_draw.filled_rect({this->m_area.m_x, this->m_area.m_y + title_height, this->m_area.m_w,
+                            this->m_area.m_h - title_height}, color(25, 27, 27, 255 * opacity));
+  }
   // g_ui.m_draw.outlined_rect( this->m_area, { 55, 55, 55 } );
   //
   //// inner background.
@@ -28,13 +37,13 @@ void c_window::paint() {
   // g_ui.m_draw.outlined_rect( this->item_area_, { 65, 65, 65 } );
   //
   //// title.
-  g_ui.m_draw.filled_rect(this->title_area_, color(35, 35, 35, 50 * g_ui.m_fade));
+  g_ui.m_draw.filled_rect(this->title_area_, color(27, 29, 29, 255 * opacity));
   // g_ui.m_draw.outlined_rect( this->title_area_, { 65, 65, 65 } );
 
   // temp. until we support vertical alignment.
   const auto text_size = g_ui.m_draw.get_text_size(this->m_name, g_render.m_fonts.menu.title);
 
-  g_ui.m_theme.m_a = 100 * g_ui.m_fade;
+  g_ui.m_theme.m_a = 100 * opacity;
   g_ui.m_draw.text(
       g_render.m_fonts.menu.title,
       {this->title_area_.m_x + (this->title_area_.m_w * 0.5f),

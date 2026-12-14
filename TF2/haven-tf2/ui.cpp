@@ -706,14 +706,16 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   const float panel_height = static_cast<float>(screen_height) - area.m_y - 12.f;
   const float row_height = (std::max)(16.f, draw.get_text_size("Aj", draw.fonts.main).m_y + 3.f);
   const float header_top = 66.f;
+  const float inset = 12.f;
+  const float bottom_padding = 9.f;
   const float data_top = header_top + (groups.empty() ? 0.f : row_height);
-  const float panel_padding = data_top + 9.f;
+  const float panel_padding = data_top + bottom_padding;
   if (panel_width < 200.f || panel_height < panel_padding + row_height)
   {
     return false;
   }
 
-  const mvm_plan_columns columns(panel_width - 24.f);
+  const mvm_plan_columns columns(panel_width - 2.f * inset);
   view.wrap(groups, schedule.details, draw, columns);
   if (view.lines.empty())
   {
@@ -770,12 +772,32 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   }
 
   const std::array page_rows = {first_group.at(view.page), second_group.at(view.page)};
+  const float data_height = static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height;
   area.m_w = panel_width;
-  area.m_h = panel_padding + static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height +
-             journal_height + compass_block;
-  window.paint();
+  area.m_h = panel_padding + data_height + journal_height + compass_block;
 
-  const float x = area.m_x + 12.f;
+  const float x = area.m_x + inset;
+  window.paint(groups.empty());
+  if (!groups.empty())
+  {
+    const color background(25, 27, 27, alpha);
+    const float top = area.m_y + header_top;
+    const float bottom = area.m_y + area.m_h - bottom_padding;
+    draw.filled_rect({area.m_x, area.m_y + c_window::title_height, area.m_w,
+                      header_top - c_window::title_height}, background);
+    draw.filled_rect({area.m_x, top, inset, bottom - top}, background);
+    draw.filled_rect({x + columns.width, top, inset, bottom - top}, background);
+    draw.filled_rect({area.m_x, bottom, area.m_w, bottom_padding}, background);
+    const float table_end = area.m_y + data_top + data_height;
+    if (show_journal)
+    {
+      draw.filled_rect({x, table_end, columns.width, footer_gap}, background);
+    }
+    if (show_compass)
+    {
+      draw.filled_rect({x, table_end + journal_height, columns.width, footer_gap}, background);
+    }
+  }
   const color foreground(255, 255, 255, alpha);
   const color muted(190, 197, 200, alpha);
   const color accent(117, 212, 231, alpha);
@@ -1161,7 +1183,7 @@ void c_ui::on_paint() {
   }
 
   auto& window = *this->m_windows.front();
-  const int alpha = static_cast<int>(255.f * this->m_fade);
+  const int alpha = static_cast<int>(255.f * this->opacity());
   if (panel.wave.current > 0)
   {
     const bool has_details = !panel.schedule.wave_rows.empty() || !panel.schedule.details.empty();
