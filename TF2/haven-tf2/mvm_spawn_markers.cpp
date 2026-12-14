@@ -48,6 +48,8 @@ namespace
     std::vector<bot_slot> slots;
     std::vector<mvm_hud::observed_spawn> observations;
     std::vector<world_marker> markers;
+    std::array<mvm_hud::spawn_journal_entry, 5> journal{};
+    std::size_t journal_size = 0;
   };
 
   spawn_tracker tracker;
@@ -189,7 +191,8 @@ namespace
         continue;
       }
 
-      const vector anchor = robot->get_abs_origin() + vector(0.f, 0.f, previous.giant ? 48.f : 34.f);
+      const vector origin = robot->get_abs_origin();
+      const vector anchor = origin + vector(0.f, 0.f, previous.giant ? 48.f : 34.f);
       vector screen;
       if (!project_visible(anchor, width, height, screen) || !unobstructed(camera, anchor, robot))
       {
@@ -202,6 +205,14 @@ namespace
       std::snprintf(marker.name.data(), marker.name.size(), "%s%s",
                     previous.giant ? "Geant " : "", classes[player_class]);
       tracker.markers.push_back(marker);
+      if (tracker.journal_size == tracker.journal.size())
+      {
+        std::shift_left(tracker.journal.begin(), tracker.journal.end(), 1);
+        --tracker.journal_size;
+      }
+      tracker.journal[tracker.journal_size++] = {
+        now, marker.name, origin.m_x, origin.m_y, origin.m_z, previous.giant
+      };
       previous.pending_until = {};
       added_marker = true;
     }
@@ -257,6 +268,11 @@ std::span<const mvm_hud::observed_spawn> mvm_hud::spawn_observations(const wave_
   return tracker.observations;
 }
 
+std::span<const mvm_hud::spawn_journal_entry> mvm_hud::spawn_journal()
+{
+  return {tracker.journal.data(), tracker.journal_size};
+}
+
 void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock_type::time_point now)
 {
   const auto connection = wave.has_composition && wave.current > 0 ? local_connection() : nullptr;
@@ -285,6 +301,7 @@ void mvm_hud::paint_spawn_markers(const wave_snapshot& wave, bool enabled, clock
   if (!same_wave || (wave.between_waves && !tracker.between_waves) || remaining_refilled)
   {
     tracker.observations.clear();
+    tracker.journal_size = 0;
     clear_markers();
     if (remaining_refilled && !wave.between_waves)
     {

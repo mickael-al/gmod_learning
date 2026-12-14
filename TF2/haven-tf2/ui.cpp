@@ -561,8 +561,70 @@ struct mvm_plan_pages
   }
 };
 
+void draw_spawn_journal(c_ui::draw_t& draw, const box_t& area, float row_height,
+                        std::span<const mvm_hud::spawn_journal_entry> entries,
+                        std::chrono::steady_clock::time_point time_origin, bool stacked, int alpha)
+{
+  const color foreground(239, 248, 251, alpha);
+  const color accent(128, 226, 239, alpha);
+  const color position_ink(162, 209, 250, alpha);
+  const color muted(166, 182, 191, alpha);
+  const float x = area.m_x + 8.f;
+  const float width = area.m_w - 16.f;
+  const bool show_positions = stacked || width >= 345.f;
+  const float position_width = (std::min)(245.f, width * 0.53f);
+  const float position_x = stacked ? x : x + width - position_width;
+  draw.filled_rect({area.m_x, area.m_y, area.m_w, row_height}, {37, 71, 83, alpha});
+  const auto title = clip_mission_line("Apparitions recentes", draw, width);
+  draw.text(draw.fonts.main, {x, area.m_y + 2.f}, title.c_str(), accent, text_align_left);
+  if (show_positions)
+  {
+    constexpr char heading[] = "Position XYZ";
+    const auto heading_width = draw.get_text_size(heading, draw.fonts.main).m_x;
+    const float heading_x = stacked ? x + width - heading_width : position_x;
+    if (heading_x - x > draw.get_text_size(title.c_str(), draw.fonts.main).m_x + 8.f)
+    {
+      draw.text(draw.fonts.main, {heading_x, area.m_y + 2.f}, heading, position_ink, text_align_left);
+    }
+  }
+  draw.filled_rect({area.m_x, area.m_y + row_height, area.m_w, area.m_h - row_height},
+                   {24, 37, 43, alpha});
+  if (entries.empty())
+  {
+    const auto empty = clip_mission_line("En attente d'une apparition visible", draw, width);
+    draw.text(draw.fonts.main, {x, area.m_y + row_height + 2.f}, empty.c_str(), muted, text_align_left);
+    return;
+  }
+
+  float y = area.m_y + row_height;
+  for (const auto& entry : entries)
+  {
+    const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(entry.observed_at - time_origin);
+    const auto seconds = static_cast<long long>((std::max)(std::chrono::seconds::zero(), elapsed).count());
+    char timestamp[32]{};
+    std::snprintf(timestamp, sizeof(timestamp), "[%02lld:%02lld]", seconds / 60, seconds % 60);
+    const auto name_x = x + draw.get_text_size(timestamp, draw.fonts.main).m_x + 10.f;
+    const auto name_limit = show_positions && !stacked ? position_x - name_x - 8.f : x + width - name_x;
+    const auto name = clip_mission_line(entry.name.data(), draw, name_limit);
+    const auto time_ink = &entry == &entries.back() ? accent : muted;
+    const auto name_ink = entry.giant ? color(231, 173, 250, alpha) : foreground;
+    draw.text(draw.fonts.main, {x, y + 2.f}, timestamp, time_ink, text_align_left);
+    draw.text(draw.fonts.main, {name_x, y + 2.f}, name.c_str(), name_ink, text_align_left);
+    if (show_positions)
+    {
+      char coordinates[80]{};
+      std::snprintf(coordinates, sizeof(coordinates), "%.1f  %.1f  %.1f", entry.x, entry.y, entry.z);
+      const auto position = clip_mission_line(coordinates, draw, stacked ? width : position_width);
+      draw.text(draw.fonts.main, {position_x, y + (stacked ? row_height : 0.f) + 2.f},
+                position.c_str(), position_ink, text_align_left);
+    }
+    y += stacked ? 2.f * row_height : row_height;
+  }
+}
+
 bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& panel,
-                   mvm_plan_view& view, int alpha, bool read_keys)
+                   mvm_plan_view& view, int alpha, bool read_keys,
+                   std::chrono::steady_clock::time_point time_origin)
 {
   const auto& schedule = panel.schedule;
   const bool has_pair = !schedule.group_rows[0].label.empty();
@@ -596,7 +658,24 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
     return false;
   }
 
-  const auto capacity = static_cast<std::size_t>((panel_height - panel_padding) / row_height);
+  constexpr float journal_gap = 6.f;
+  const float journal_room = panel_height - panel_padding - 2.f * row_height - journal_gap;
+  const bool show_journal = !view.whole_wave && has_pair && journal_room >= 2.f * row_height;
+  float journal_height = 0.f;
+  bool stacked_journal = false;
+  std::span<const mvm_hud::spawn_journal_entry> journal;
+  if (show_journal)
+  {
+    const auto max_rows = static_cast<std::size_t>(journal_room / row_height) - 1;
+    stacked_journal = columns.width - 16.f < 345.f && max_rows >= 2;
+    const std::size_t rows_per_entry = stacked_journal ? 2 : 1;
+    const auto recent = mvm_hud::spawn_journal();
+    journal = recent.last((std::min)(recent.size(), max_rows / rows_per_entry));
+    const auto text_rows = (std::max)(std::size_t{1}, journal.size() * rows_per_entry);
+    journal_height = journal_gap + static_cast<float>(1 + text_rows) * row_height;
+  }
+
+  const auto capacity = static_cast<std::size_t>((panel_height - panel_padding - journal_height) / row_height);
   const std::span<const mvm_plan_line> lines = view.lines;
   mvm_plan_pages first_group{lines, capacity};
   mvm_plan_pages second_group;
@@ -623,13 +702,28 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
 
   const std::array page_rows = {first_group.at(view.page), second_group.at(view.page)};
   area.m_w = panel_width;
-  area.m_h = panel_padding + static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height;
+  area.m_h = panel_padding + static_cast<float>(page_rows[0].size() + page_rows[1].size()) * row_height +
+             journal_height;
   window.paint();
 
   const float x = area.m_x + 12.f;
   const color foreground(255, 255, 255, alpha);
   const color muted(190, 197, 200, alpha);
   const color accent(117, 212, 231, alpha);
+  const color upcoming(255, 203, 121, alpha);
+  const color support(163, 209, 250, alpha);
+  const std::array<color, plan_columns> column_colors = {
+    accent, foreground, {221, 186, 251, alpha}, {170, 234, 187, alpha},
+    {255, 208, 155, alpha}, {255, 230, 150, alpha}, {179, 212, 230, alpha}
+  };
+  const auto column_ink = [&](std::size_t col)
+  {
+    if (columns.count == plan_columns)
+    {
+      return column_colors[col];
+    }
+    return col == columns.notes_column() && columns.count > 2 ? column_colors.back() : foreground;
+  };
   const auto heading = wave_heading(panel.wave, schedule.wave_label);
   draw.text(draw.fonts.title, {x, area.m_y + 25.f}, heading.c_str(), foreground, text_align_left);
   if (panel.wave.has_composition && panel.wave.initial_enemies > 0)
@@ -678,12 +772,13 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   if (!groups.empty())
   {
     const auto y = area.m_y + header_top;
-    draw.filled_rect({x, y, columns.width, row_height}, {52, 62, 69, alpha});
+    draw.filled_rect({x, y, columns.width, row_height}, {48, 62, 74, alpha});
     for (std::size_t col = 0; col < columns.count; ++col)
     {
       const auto text = clip_mission_line(columns.headings[col], draw, columns.widths[col] - 8.f);
+      const auto ink = col == 0 ? accent : column_ink(col);
       draw.text(draw.fonts.main, {x + columns.positions[col] + 4.f, y + 2.f}, text.c_str(),
-                foreground, text_align_left);
+                ink, text_align_left);
     }
   }
 
@@ -702,12 +797,28 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
       const auto index = static_cast<std::size_t>(row.group);
       const auto& group = groups[index];
       const bool highlight = group.current || (!view.whole_wave && index == 0);
-      const auto fill = highlight ? color(35, 54, 60, alpha) :
-                        index % 2 == 0 ? color(30, 40, 45, alpha) : color(38, 48, 52, alpha);
+      const bool next = group.upcoming || (!view.whole_wave && index == 1);
+      auto fill = index % 2 == 0 ? color(31, 41, 47, alpha) : color(40, 50, 56, alpha);
+      auto group_ink = muted;
+      if (highlight)
+      {
+        fill = {29, 59, 67, alpha};
+        group_ink = accent;
+      }
+      else if (next)
+      {
+        fill = {60, 49, 35, alpha};
+        group_ink = upcoming;
+      }
+      else if (group.support)
+      {
+        fill = {36, 48, 67, alpha};
+        group_ink = support;
+      }
       draw.filled_rect({x, y, columns.width, row_height}, fill);
       if (line == 0 || section[line - 1].group != row.group)
       {
-        draw.filled_rect({x, y, columns.width, 1.f}, {74, 103, 113, alpha});
+        draw.filled_rect({x, y, columns.width, 1.f}, group_ink);
       }
 
       const bool continuation = line == 0 && &row != lines.data() && (&row - 1)->group == row.group;
@@ -718,9 +829,7 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
         const auto& text = col == 0 && continuation ? caption : row.cells[col];
         if (!text.empty())
         {
-          const auto ink = col == 0 && highlight ? accent :
-                           col == 0 || (col == columns.notes_column() && columns.count > 2) ? muted :
-                           foreground;
+          const auto ink = col == 0 ? group_ink : column_ink(col);
           draw.text(draw.fonts.main, {x + columns.positions[col] + 4.f, y + 2.f}, text.c_str(),
                     ink, text_align_left);
         }
@@ -730,7 +839,12 @@ bool draw_mvm_plan(c_ui::draw_t& draw, c_window& window, const mvm_panel_state& 
   for (std::size_t col = 1; !groups.empty() && col < columns.count; ++col)
   {
     draw.filled_rect({x + columns.positions[col], area.m_y + header_top, 1.f,
-                      area.m_h - header_top - 9.f}, {55, 67, 74, alpha});
+                      y - area.m_y - header_top}, {77, 93, 107, alpha});
+  }
+  if (show_journal)
+  {
+    draw_spawn_journal(draw, {x, y + journal_gap, columns.width, journal_height - journal_gap},
+                       row_height, journal, time_origin, stacked_journal, alpha);
   }
   return true;
 }
@@ -982,7 +1096,7 @@ void c_ui::on_paint() {
       plan.whole_wave = !plan.whole_wave;
       plan.page = 0;
     }
-    if (!draw_mvm_plan(this->m_draw, window, panel, plan, alpha, this->m_open))
+    if (!draw_mvm_plan(this->m_draw, window, panel, plan, alpha, this->m_open, time_origin))
     {
       draw_mvm_panel(this->m_draw, window, panel, alpha);
     }

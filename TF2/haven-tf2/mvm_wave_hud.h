@@ -1,6 +1,7 @@
 #ifndef GMOD_LEARNING_MVM_WAVE_HUD_H
 #define GMOD_LEARNING_MVM_WAVE_HUD_H
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <span>
@@ -48,10 +49,20 @@ namespace mvm_hud
     int count;
   };
 
+  struct spawn_journal_entry
+  {
+    std::chrono::steady_clock::time_point observed_at;
+    std::array<char, 32> name;
+    float x, y, z;
+    bool giant;
+  };
+
   wave_snapshot read();
   bool read_robot_spawn(int slot, robot_spawn_sample& sample);
   // Vue valide jusqu'au prochain appel a paint_spawn_markers.
   std::span<const observed_spawn> spawn_observations(const wave_snapshot& wave);
+  // Ordre chronologique. Vue valide jusqu'au prochain appel a paint_spawn_markers.
+  std::span<const spawn_journal_entry> spawn_journal();
   void paint_spawn_markers(const wave_snapshot& wave, bool enabled,
                            std::chrono::steady_clock::time_point now);
 }
